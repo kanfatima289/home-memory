@@ -11,6 +11,7 @@ import {
   isReminderChoice,
 } from "@/lib/reminder-when";
 import { getSessionId } from "@/lib/session";
+import { recordAiRun } from "@/lib/ai-runs";
 import {
   CUSTOM_REMINDER_LIMIT_MESSAGE,
   GUIDANCE_NOTE,
@@ -103,11 +104,14 @@ export async function addTodoItem(
   try {
     analysis = await analyzeTodo(text);
   } catch {
+    await recordAiRun(sessionId, "todo", false);
     return {
       error: "We couldn't look at that just now. Please try again.",
       addedId: null,
     };
   }
+
+  await recordAiRun(sessionId, "todo", true);
 
   const shared = {
     sessionId,

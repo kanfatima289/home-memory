@@ -1,4 +1,4 @@
-import type { CalendarEvent } from "./ics";
+import { followupUrl, type CalendarEvent } from "./ics";
 
 export type TodoReminderEventInput = {
   suggestionId: string;
@@ -15,11 +15,8 @@ export function buildTodoReminderEvent(
   input: TodoReminderEventInput,
 ): CalendarEvent {
   const start = input.start;
-  const end = new Date(start.getTime() + 60 * 60 * 1000);
-  const siteUrl = input.siteUrl.replace(/\/+$/, "");
-  const followup = `${siteUrl}/followup?s=${encodeURIComponent(
-    input.suggestionId,
-  )}&c=30`;
+  const end = new Date(start.getTime() + 30 * 60 * 1000);
+  const followup = followupUrl(input.siteUrl, input.suggestionId, 30);
 
   const description = [
     "Your ready brief:",

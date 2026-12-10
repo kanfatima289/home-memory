@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import { db } from "@/db";
 import { debriefs, sessions, suggestions, suggestionRuns } from "@/db/schema";
+import { recordAiRun } from "./ai-runs";
 import { SERVICE_CATEGORIES } from "./categories";
 import {
   GUIDANCE_NOTE,
@@ -192,6 +193,28 @@ function normalizeTitle(value: string): string {
     .trim();
 }
 
+// One row per plan attempt, including failed calls with zero counts, so the
+// first-try quote share cannot look better than it was.
+async function recordPlanAttempt(
+  sessionId: string,
+  counts: { returned: number; quotePassed: number; valid: number },
+): Promise<void> {
+  try {
+    const [existingRuns] = await db
+      .select({ total: count() })
+      .from(suggestionRuns)
+      .where(eq(suggestionRuns.sessionId, sessionId));
+
+    await db.insert(suggestionRuns).values({
+      sessionId,
+      attempt: (existingRuns?.total ?? 0) + 1,
+      ...counts,
+    });
+  } catch {
+    // Counting must never hide the plan from the customer.
+  }
+}
+
 export async function generateSuggestionsForSession(
   sessionId: string,
 ): Promise<boolean> {
@@ -238,17 +261,23 @@ export async function generateSuggestionsForSession(
     return false;
   }
 
-  const raw = await callGemini(buildPrompt(debriefRows, kept));
+  let raw: unknown;
+
+  try {
+    raw = await callGemini(buildPrompt(debriefRows, kept));
+  } catch (error) {
+    await recordPlanAttempt(sessionId, {
+      returned: 0,
+      quotePassed: 0,
+      valid: 0,
+    });
+    await recordAiRun(sessionId, "plan", false);
+    throw error;
+  }
+
   const validation = validateReminders(raw, debriefRows);
 
-  const [existingRuns] = await db
-    .select({ total: count() })
-    .from(suggestionRuns)
-    .where(eq(suggestionRuns.sessionId, sessionId));
-
-  await db.insert(suggestionRuns).values({
-    sessionId,
-    attempt: (existingRuns?.total ?? 0) + 1,
+  await recordPlanAttempt(sessionId, {
     returned: validation.returned,
     quotePassed: validation.quotePassed,
     valid: validation.reminders.length,
@@ -266,8 +295,11 @@ export async function generateSuggestionsForSession(
     .slice(0, MAX_REMINDERS - kept.length);
 
   if (fresh.length === 0) {
+    await recordAiRun(sessionId, "plan", false);
     throw new SuggestionGenerationError("No valid reminders were returned.");
   }
+
+  await recordAiRun(sessionId, "plan", true);
 
   await db.batch([
     db
@@ -307,6 +339,7 @@ export async function getSuggestionsForSession(sessionId: string) {
       and(
         eq(suggestions.sessionId, sessionId),
         eq(suggestions.source, "plan"),
+        eq(suggestions.quoteMatch, true),
         lte(suggestions.dueInDays, 90),
       ),
     )
@@ -329,6 +362,7 @@ export async function getCustomerRemindersForSession(sessionId: string) {
         eq(suggestions.sessionId, sessionId),
         ne(suggestions.source, "plan"),
         ne(suggestions.source, "todo"),
+        eq(suggestions.quoteMatch, true),
         inArray(suggestions.status, ["saved", "snoozed"]),
       ),
     )
@@ -344,6 +378,7 @@ export async function getTodoItemsForSession(sessionId: string) {
       and(
         eq(suggestions.sessionId, sessionId),
         eq(suggestions.source, "todo"),
+        eq(suggestions.quoteMatch, true),
         inArray(suggestions.status, ["shown", "saved", "snoozed"]),
       ),
     )

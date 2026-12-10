@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { AiProgress, PLAN_PROGRESS_STEPS } from "@/components/ai-progress";
 import { refreshPlan, type RefreshState } from "./actions";
 
 const initialState: RefreshState = { error: null, message: null };
@@ -20,6 +21,7 @@ export function RefreshPlanButton() {
       >
         {pending ? "Refreshing…" : "Refresh my plan"}
       </button>
+      {pending ? <AiProgress steps={PLAN_PROGRESS_STEPS} /> : null}
       {state.error ? (
         <p role="alert" className="text-xs text-red-700 dark:text-red-400">
           {state.error}

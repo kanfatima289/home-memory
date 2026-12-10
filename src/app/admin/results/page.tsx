@@ -112,6 +112,13 @@ function Dashboard({ stats }: { stats: AdminStats }) {
     (sum, row) => sum + row.total,
     0,
   );
+  const aiHelpfulTotal = stats.aiHelpful.reduce(
+    (sum, row) => sum + row.total,
+    0,
+  );
+  const thumbsUp = stats.aiHelpful.find((row) => row.value === "up")?.total ?? 0;
+  const thumbsDown =
+    stats.aiHelpful.find((row) => row.value === "down")?.total ?? 0;
 
   return (
     <div className="mt-6 flex flex-col gap-6">
@@ -191,6 +198,27 @@ function Dashboard({ stats }: { stats: AdminStats }) {
             label="Reason quote passed at first try"
             count={stats.quoteFirstTry.passed}
             percentText={`${percent(stats.quoteFirstTry.passed, stats.quoteFirstTry.returned)} of ${stats.quoteFirstTry.returned.toLocaleString("en-GB")} returned`}
+          />
+        </Section>
+
+        <Section
+          title="AI answers"
+          description="Helpfulness votes are one per card or answer; changing a vote updates it. An AI call counts as failed only when the final result was unusable after any retries."
+        >
+          <MetricRow
+            label="Thumbs up"
+            count={thumbsUp}
+            percentText={`${percent(thumbsUp, aiHelpfulTotal)} of votes`}
+          />
+          <MetricRow
+            label="Thumbs down"
+            count={thumbsDown}
+            percentText={`${percent(thumbsDown, aiHelpfulTotal)} of votes`}
+          />
+          <MetricRow
+            label="AI calls with no usable result"
+            count={stats.aiCalls.failed}
+            percentText={`${percent(stats.aiCalls.failed, stats.aiCalls.total)} of ${stats.aiCalls.total.toLocaleString("en-GB")} calls`}
           />
         </Section>
       </div>

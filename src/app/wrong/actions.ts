@@ -11,6 +11,7 @@ import {
   isReminderChoice,
 } from "@/lib/reminder-when";
 import { ensureSessionId, getSessionId } from "@/lib/session";
+import { recordAiRun } from "@/lib/ai-runs";
 import {
   DAILY_PROBLEM_LIMIT,
   MAX_DESCRIPTION_LENGTH,
@@ -126,8 +127,11 @@ export async function analyzeProblemAction(
   try {
     analysis = await analyzeProblem(trimmed);
   } catch {
+    await recordAiRun(sessionId, "wrong", false);
     return errorState(GENERIC_ERROR);
   }
+
+  await recordAiRun(sessionId, "wrong", true);
 
   let problemId: string;
 

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { PrivacyNotice } from "@/components/privacy-notice";
+import { AiProgress, TODO_PROGRESS_STEPS } from "@/components/ai-progress";
 import { addTodoItem, type TodoAddState } from "./todo-actions";
 
 const MAX_TEXT_LENGTH = 1000;
@@ -52,6 +53,8 @@ export function TodoForm() {
       >
         {pending ? "Adding…" : "Add"}
       </button>
+
+      {pending ? <AiProgress steps={TODO_PROGRESS_STEPS} /> : null}
     </form>
   );
 }

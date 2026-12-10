@@ -32,6 +32,7 @@ export const feedbackKindEnum = pgEnum("feedback_kind", [
   "saved",
   "snoozed",
   "not_needed",
+  "ai_helpful",
 ]);
 
 export const followupOutcomeEnum = pgEnum("followup_outcome", [
@@ -145,6 +146,9 @@ export const suggestions = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }),
     confidence: confidenceEnum("confidence").notNull(),
     reasonQuote: text("reason_quote").notNull(),
+    // True when the reason quote was checked against the customer's own words.
+    // A card with false is never shown.
+    quoteMatch: boolean("quote_match").notNull().default(true),
     readyBrief: text("ready_brief").notNull(),
     guidanceNote: text("guidance_note").notNull(),
     status: suggestionStatusEnum("status").notNull().default("shown"),
@@ -184,6 +188,9 @@ export const feedback = pgTable(
     suggestionId: text("suggestion_id").references(() => suggestions.id, {
       onDelete: "set null",
     }),
+    problemId: text("problem_id").references(() => problems.id, {
+      onDelete: "set null",
+    }),
     kind: feedbackKindEnum("kind").notNull(),
     value: text("value").notNull(),
     createdAt: createdAtColumn(),
@@ -191,6 +198,15 @@ export const feedback = pgTable(
   (table) => [
     index("feedback_session_id_idx").on(table.sessionId),
     index("feedback_suggestion_id_idx").on(table.suggestionId),
+    index("feedback_problem_id_idx").on(table.problemId),
+    // One "Was this helpful?" vote per card or answer. The action updates the
+    // same row when the customer changes their mind.
+    uniqueIndex("feedback_ai_helpful_suggestion_idx")
+      .on(table.suggestionId)
+      .where(sql`${table.kind} = 'ai_helpful' and ${table.suggestionId} is not null`),
+    uniqueIndex("feedback_ai_helpful_problem_idx")
+      .on(table.problemId)
+      .where(sql`${table.kind} = 'ai_helpful' and ${table.problemId} is not null`),
   ],
 );
 
@@ -239,6 +255,24 @@ export const calendarDownloads = pgTable(
     index("calendar_downloads_session_id_idx").on(table.sessionId),
     index("calendar_downloads_suggestion_id_idx").on(table.suggestionId),
   ],
+);
+
+export const aiFeatureEnum = pgEnum("ai_feature", ["plan", "todo", "wrong"]);
+
+// One row per customer action that called the AI, including failures, so the
+// admin dashboard can show how often a call ended without a usable result.
+export const aiRuns = pgTable(
+  "ai_runs",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    feature: aiFeatureEnum("feature").notNull(),
+    ok: boolean("ok").notNull(),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [index("ai_runs_session_id_idx").on(table.sessionId)],
 );
 
 export const suggestionRuns = pgTable(

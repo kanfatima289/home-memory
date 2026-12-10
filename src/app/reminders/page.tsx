@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { db } from "@/db";
 import { feedback, suggestions } from "@/db/schema";
 import { getSessionId } from "@/lib/session";
+import { getSiteUrl } from "@/lib/site-url";
 import { ReminderItem } from "./reminder-item";
 
 export const metadata = {
@@ -36,6 +37,8 @@ async function RemindersContent() {
     redirect("/start");
   }
 
+  const siteUrl = await getSiteUrl();
+
   const saved = await db
     .select()
     .from(suggestions)
@@ -43,6 +46,7 @@ async function RemindersContent() {
       and(
         eq(suggestions.sessionId, sessionId),
         eq(suggestions.status, "saved"),
+        eq(suggestions.quoteMatch, true),
       ),
     )
     .orderBy(asc(suggestions.dueInDays), asc(suggestions.createdAt));
@@ -76,6 +80,28 @@ async function RemindersContent() {
     }
   }
 
+  const helpfulRows = await db
+    .select({ suggestionId: feedback.suggestionId, value: feedback.value })
+    .from(feedback)
+    .where(
+      and(
+        eq(feedback.sessionId, sessionId),
+        eq(feedback.kind, "ai_helpful"),
+        inArray(
+          feedback.suggestionId,
+          saved.map((reminder) => reminder.id),
+        ),
+      ),
+    );
+
+  const helpfulById = new Map<string, "up" | "down">();
+
+  for (const row of helpfulRows) {
+    if (row.suggestionId && (row.value === "up" || row.value === "down")) {
+      helpfulById.set(row.suggestionId, row.value);
+    }
+  }
+
   const groups = [
     {
       title: "From your plan",
@@ -106,6 +132,7 @@ async function RemindersContent() {
               return (
                 <ReminderItem
                   key={reminder.id}
+                  siteUrl={siteUrl}
                   reminder={{
                     id: reminder.id,
                     category: reminder.category,
@@ -120,6 +147,8 @@ async function RemindersContent() {
                     dueInDays: reminder.dueInDays,
                     dueAtIso: reminder.dueAt?.toISOString() ?? null,
                     source: reminder.source,
+                    quoteMatch: reminder.quoteMatch,
+                    helpful: helpfulById.get(reminder.id) ?? null,
                   }}
                 />
               );
@@ -153,16 +182,14 @@ export default function RemindersPage() {
           My reminders
         </h1>
         <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-          Saved reminders for this browser. Adding one to your calendar just
-          downloads a file. Nothing is sent anywhere.
+          Saved reminders for this browser. The calendar buttons only open a
+          prefilled page in a new tab, or download a file. Nothing is sent
+          anywhere, and we never see your calendar.
         </p>
       </div>
       <Suspense fallback={<p className="mt-8 text-sm text-zinc-500">Loading…</p>}>
         <RemindersContent />
       </Suspense>
-      <p className="mt-12 max-w-xl text-center text-xs text-zinc-500 dark:text-zinc-400">
-        This is a prototype. It does not book services or contact anyone.
-      </p>
     </main>
   );
 }

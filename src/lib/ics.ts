@@ -76,15 +76,27 @@ function foldLine(line: string): string {
   return parts[0] + parts.slice(1).map((part) => `\r\n ${part}`).join("");
 }
 
-export function followupLine(
+export function followupUrl(
   siteUrl: string,
   suggestionId: string,
   checkpoint: FollowupCheckpoint,
 ): string {
   const base = siteUrl.replace(/\/+$/, "");
-  return `After this date, tell us what happened (one tap): ${base}/followup?s=${encodeURIComponent(
+  return `${base}/followup?s=${encodeURIComponent(
     suggestionId,
   )}&c=${checkpoint}`;
+}
+
+export function followupLine(
+  siteUrl: string,
+  suggestionId: string,
+  checkpoint: FollowupCheckpoint,
+): string {
+  return `After this date, tell us what happened (one tap): ${followupUrl(
+    siteUrl,
+    suggestionId,
+    checkpoint,
+  )}`;
 }
 
 export function buildIcs(events: CalendarEvent[], now = new Date()): string {

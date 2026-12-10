@@ -2,11 +2,15 @@
 
 import { useActionState, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
+import { CalendarButtons } from "@/components/calendar-buttons";
+import { AiBadge } from "@/components/ai-badge";
+import { AiFeedback } from "@/components/ai-feedback";
+import type { AiHelpfulValue } from "@/lib/ai-feedback";
 import {
   addDays,
-  buildIcs,
   calendarFileName,
   followupLine,
+  followupUrl,
   formatHumanDate,
   type CalendarEvent,
   type FollowupCheckpoint,
@@ -28,6 +32,8 @@ export type ReminderItemData = {
   dueInDays: number;
   dueAtIso: string | null;
   source: string;
+  quoteMatch: boolean;
+  helpful: AiHelpfulValue | null;
 };
 
 const FOLLOWUP_CHECKPOINTS: FollowupCheckpoint[] = [30, 60, 90];
@@ -49,17 +55,13 @@ function formatExact(date: Date): string {
   }).format(date);
 }
 
-function siteUrlFromEnv(): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-
-  if (configured) {
-    return configured;
-  }
-
-  return typeof window === "undefined" ? "" : window.location.origin;
-}
-
-export function ReminderItem({ reminder }: { reminder: ReminderItemData }) {
+export function ReminderItem({
+  reminder,
+  siteUrl,
+}: {
+  reminder: ReminderItemData;
+  siteUrl: string;
+}) {
   const [withFollowups, setWithFollowups] = useState(false);
   const [removeState, removeAction] = useActionState(
     removeSavedReminder,
@@ -78,59 +80,42 @@ export function ReminderItem({ reminder }: { reminder: ReminderItemData }) {
       ? `Book a ${reminder.category} service`
       : reminder.title;
 
-  function downloadCalendar() {
-    void recordCalendarDownload({
-      suggestionId: reminder.id,
-      withFollowups,
-    });
-
-    const siteUrl = siteUrlFromEnv();
-    const dueDescription = withFollowupLine(
-      reminder.readyBrief,
-      followupLine(siteUrl, reminder.id, 30),
-    );
-
-    const events: CalendarEvent[] = [
-      reminder.dueAtIso
-        ? {
-            uid: `${reminder.id}-due@home-memory`,
-            start: dueDate,
-            end: new Date(dueDate.getTime() + 60 * 60 * 1000),
-            title: calendarTitle,
-            description: dueDescription,
-          }
-        : {
-            uid: `${reminder.id}-due@home-memory`,
-            date: dueDate,
-            title: calendarTitle,
-            description: dueDescription,
-          },
-    ];
-
-    if (withFollowups) {
-      for (const checkpoint of FOLLOWUP_CHECKPOINTS) {
-        events.push({
-          uid: `${reminder.id}-${checkpoint}@home-memory`,
-          date: addDays(savedAt, checkpoint),
-          title: reminder.title,
-          description: withFollowupLine(
-            reminder.readyBrief,
-            followupLine(siteUrl, reminder.id, checkpoint),
-          ),
-        });
+  const followupHref = followupUrl(siteUrl, reminder.id, 30);
+  const dueEvent: CalendarEvent = reminder.dueAtIso
+    ? {
+        uid: `${reminder.id}-due@home-memory`,
+        start: dueDate,
+        end: new Date(dueDate.getTime() + 30 * 60 * 1000),
+        title: calendarTitle,
+        description: withFollowupLine(
+          reminder.readyBrief,
+          followupLine(siteUrl, reminder.id, 30),
+        ),
       }
-    }
+    : {
+        uid: `${reminder.id}-due@home-memory`,
+        date: dueDate,
+        title: calendarTitle,
+        description: withFollowupLine(
+          reminder.readyBrief,
+          followupLine(siteUrl, reminder.id, 30),
+        ),
+      };
 
-    const ics = buildIcs(events);
-    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = calendarFileName(reminder.title, reminder.id);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+  const downloadEvents: CalendarEvent[] = [dueEvent];
+
+  if (withFollowups) {
+    for (const checkpoint of FOLLOWUP_CHECKPOINTS) {
+      downloadEvents.push({
+        uid: `${reminder.id}-${checkpoint}@home-memory`,
+        date: addDays(savedAt, checkpoint),
+        title: reminder.title,
+        description: withFollowupLine(
+          reminder.readyBrief,
+          followupLine(siteUrl, reminder.id, checkpoint),
+        ),
+      });
+    }
   }
 
   return (
@@ -148,6 +133,7 @@ export function ReminderItem({ reminder }: { reminder: ReminderItemData }) {
               {sourceLabel(reminder.source)}
             </span>
           ) : null}
+          <AiBadge variant={reminder.source === "plan" ? "plan" : "typed"} />
         </div>
         <span className="text-xs text-zinc-600 dark:text-zinc-400">
           {reminder.dueAtIso
@@ -166,6 +152,12 @@ export function ReminderItem({ reminder }: { reminder: ReminderItemData }) {
         Because you said: “{reminder.reasonQuote}”
       </blockquote>
 
+      {reminder.quoteMatch ? (
+        <p className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          Matches your words ✓
+        </p>
+      ) : null}
+
       <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
         {reminder.guidanceNote}
       </p>
@@ -182,33 +174,42 @@ export function ReminderItem({ reminder }: { reminder: ReminderItemData }) {
             onChange={(event) => setWithFollowups(event.target.checked)}
             className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-600"
           />
-          Also add follow-up check-ins at 30, 60 and 90 days.
+          Also add follow-up check-ins at 30, 60 and 90 days to the downloaded
+          file.
         </label>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={downloadCalendar}
-            className="h-10 rounded-full bg-foreground px-4 text-sm font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
-          >
-            Add to my calendar
-          </button>
+        <CalendarButtons
+          event={dueEvent}
+          downloadEvents={downloadEvents}
+          fileName={calendarFileName(reminder.title, reminder.id)}
+          followupUrl={followupHref}
+          onDownload={() =>
+            void recordCalendarDownload({
+              suggestionId: reminder.id,
+              withFollowups,
+            })
+          }
+        />
 
-          <form action={removeAction}>
-            <input type="hidden" name="suggestionId" value={reminder.id} />
-            <SubmitButton
-              label="Remove reminder"
-              pendingLabel="Removing…"
-              variant="secondary"
-            />
-          </form>
-        </div>
+        <form action={removeAction}>
+          <input type="hidden" name="suggestionId" value={reminder.id} />
+          <SubmitButton
+            label="Remove reminder"
+            pendingLabel="Removing…"
+            variant="secondary"
+          />
+        </form>
 
         {removeState.error ? (
           <p role="alert" className="text-sm text-red-700 dark:text-red-400">
             {removeState.error}
           </p>
         ) : null}
+
+        <AiFeedback
+          suggestionId={reminder.id}
+          initialValue={reminder.helpful}
+        />
       </div>
     </li>
   );

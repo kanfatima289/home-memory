@@ -1,8 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { PrivacyNotice } from "@/components/privacy-notice";
-import { buildIcs, calendarFileName } from "@/lib/ics";
+import { CalendarButtons } from "@/components/calendar-buttons";
+import { AiBadge } from "@/components/ai-badge";
+import { AiFeedback } from "@/components/ai-feedback";
+import { AiProgress, WRONG_PROGRESS_STEPS } from "@/components/ai-progress";
+import { calendarFileName, followupUrl } from "@/lib/ics";
 import {
   WHEN_OPTIONS,
   resolveWhen,
@@ -34,60 +38,55 @@ const initialSaveState: WrongReminderState = {
 
 type ProblemResult = NonNullable<ProblemState["result"]>;
 
-function downloadCalendar(result: ProblemResult, saved: NonNullable<WrongReminderState["saved"]>) {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  const siteUrl = configured || window.location.origin;
-  const event = buildWrongReminderEvent({
-    suggestionId: saved.suggestionId,
-    category: result.category,
-    description: result.description,
-    checks: result.checks,
-    properFix: result.properFix,
-    start: new Date(saved.startIso),
-    siteUrl,
-  });
-  const title = event.title;
-
-  const ics = buildIcs([event]);
-  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = calendarFileName(title, saved.suggestionId);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-function ReminderSection({ result }: { result: ProblemResult }) {
+function ReminderSection({
+  result,
+  siteUrl,
+}: {
+  result: ProblemResult;
+  siteUrl: string;
+}) {
   const [saveState, saveAction, savePending] = useActionState(
     saveWrongReminder,
     initialSaveState,
   );
   const [choice, setChoice] = useState<ReminderChoice>("evening");
   const [dateValue, setDateValue] = useState("");
-  const downloadedFor = useRef<string | null>(null);
 
   const when = resolveWhen(choice, dateValue);
   const now = new Date();
   const maxDate = new Date(now.getTime() + 90 * 86_400_000);
 
-  useEffect(() => {
-    if (!saveState.saved || downloadedFor.current === saveState.saved.suggestionId) {
-      return;
-    }
-
-    downloadedFor.current = saveState.saved.suggestionId;
-    downloadCalendar(result, saveState.saved);
-  }, [saveState.saved, result]);
-
   if (saveState.status === "done" && saveState.saved) {
+    const event = buildWrongReminderEvent({
+      suggestionId: saveState.saved.suggestionId,
+      category: result.category,
+      description: result.description,
+      checks: result.checks,
+      properFix: result.properFix,
+      start: new Date(saveState.saved.startIso),
+      siteUrl,
+    });
+
     return (
       <div className="mt-6 border-t border-zinc-200 pt-5 dark:border-zinc-700">
         <p className="text-sm font-medium text-emerald-800 dark:text-emerald-200">
           Saved. It is also on your My reminders page.
         </p>
+        <p className="mt-4 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+          Add it to your calendar:
+        </p>
+        <div className="mt-2">
+          <CalendarButtons
+            event={event}
+            downloadEvents={[event]}
+            fileName={calendarFileName(event.title, saveState.saved.suggestionId)}
+            followupUrl={followupUrl(
+              siteUrl,
+              saveState.saved.suggestionId,
+              30,
+            )}
+          />
+        </div>
       </div>
     );
   }
@@ -191,22 +190,35 @@ function ReminderSection({ result }: { result: ProblemResult }) {
   );
 }
 
-function ResultSection({ result }: { result: ProblemResult }) {
+function ResultSection({
+  result,
+  siteUrl,
+}: {
+  result: ProblemResult;
+  siteUrl: string;
+}) {
   if (result.safetyNote) {
     return (
       <section className="mt-8 rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950">
         <p className="text-sm font-medium text-red-800 dark:text-red-200">
           {result.safetyNote}
         </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <AiBadge variant="typed" />
+          <AiFeedback problemId={result.problemId} compact />
+        </div>
       </section>
     );
   }
 
   return (
     <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-      <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
-        Most likely category
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
+          Most likely category
+        </p>
+        <AiBadge variant="typed" />
+      </div>
       <p className="mt-1 text-lg font-semibold text-black dark:text-zinc-50">
         {result.category}
       </p>
@@ -233,12 +245,14 @@ function ResultSection({ result }: { result: ProblemResult }) {
         General guidance, not a booking or a promise.
       </p>
 
-      <ReminderSection key={result.problemId} result={result} />
+      <AiFeedback problemId={result.problemId} />
+
+      <ReminderSection key={result.problemId} result={result} siteUrl={siteUrl} />
     </section>
   );
 }
 
-export function ProblemForm() {
+export function ProblemForm({ siteUrl }: { siteUrl: string }) {
   const [state, formAction, pending] = useActionState(
     analyzeProblemAction,
     initialState,
@@ -286,12 +300,14 @@ export function ProblemForm() {
           disabled={disabled}
           className="h-12 self-start rounded-full bg-foreground px-8 text-base font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]"
         >
-          {pending ? "Looking at that…" : "Tell me what to check"}
+          {pending ? "Checking…" : "Tell me what to check"}
         </button>
       </form>
 
+      {pending ? <AiProgress steps={WRONG_PROGRESS_STEPS} /> : null}
+
       {showResult && state.result ? (
-        <ResultSection result={state.result} />
+        <ResultSection result={state.result} siteUrl={siteUrl} />
       ) : null}
     </div>
   );

@@ -1,8 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
-import { buildIcs, calendarFileName } from "@/lib/ics";
+import { CalendarButtons } from "@/components/calendar-buttons";
+import { AiBadge } from "@/components/ai-badge";
+import { AiFeedback } from "@/components/ai-feedback";
+import { calendarFileName, followupUrl } from "@/lib/ics";
+import type { AiHelpfulValue } from "@/lib/ai-feedback";
 import {
   WHEN_OPTIONS,
   resolveWhen,
@@ -30,6 +34,8 @@ export type TodoCardData = {
   guidanceNote: string;
   status: string;
   dueAtIso: string | null;
+  quoteMatch: boolean;
+  helpful: AiHelpfulValue | null;
 };
 
 const CONFIDENCE_CLASS: Record<string, string> = {
@@ -65,7 +71,13 @@ function suggestedDate(dueInDays: number, now: Date): Date {
   return date < earliest ? earliest : date;
 }
 
-export function TodoCard({ item }: { item: TodoCardData }) {
+export function TodoCard({
+  item,
+  siteUrl,
+}: {
+  item: TodoCardData;
+  siteUrl: string;
+}) {
   const [doneState, doneAction] = useActionState(
     completeTodoItem,
     initialItemState,
@@ -85,7 +97,6 @@ export function TodoCard({ item }: { item: TodoCardData }) {
     const latest = new Date(at.getTime() + 90 * 86_400_000);
     return toLocalInputValue(suggested > latest ? latest : suggested);
   });
-  const downloadedFor = useRef<string | null>(null);
 
   const isService = item.kind === "service";
   const now = new Date();
@@ -94,44 +105,17 @@ export function TodoCard({ item }: { item: TodoCardData }) {
   const reminderLabel =
     saveState.saved?.dueLabel ??
     (item.dueAtIso ? formatExact(new Date(item.dueAtIso)) : null);
-
-  useEffect(() => {
-    const saved = saveState.saved;
-
-    if (!saved) {
-      return;
-    }
-
-    const key = `${saved.suggestionId}-${saved.startIso}`;
-
-    if (downloadedFor.current === key) {
-      return;
-    }
-
-    downloadedFor.current = key;
-
-    const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-    const siteUrl = configured || window.location.origin;
-    const event = buildTodoReminderEvent({
-      suggestionId: saved.suggestionId,
-      category: item.category,
-      readyBrief: item.readyBrief,
-      customerWords: item.reasonQuote,
-      start: new Date(saved.startIso),
-      siteUrl,
-    });
-
-    const ics = buildIcs([event]);
-    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = calendarFileName(event.title, saved.suggestionId);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }, [saveState.saved, item.category, item.readyBrief, item.reasonQuote]);
+  const reminderStartIso = saveState.saved?.startIso ?? item.dueAtIso;
+  const reminderEvent = reminderStartIso
+    ? buildTodoReminderEvent({
+        suggestionId: item.id,
+        category: item.category,
+        readyBrief: item.readyBrief,
+        customerWords: item.reasonQuote,
+        start: new Date(reminderStartIso),
+        siteUrl,
+      })
+    : null;
 
   return (
     <li className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
@@ -148,6 +132,7 @@ export function TodoCard({ item }: { item: TodoCardData }) {
             {item.confidence} confidence
           </span>
         ) : null}
+        <AiBadge variant="typed" />
       </div>
 
       {isService ? (
@@ -163,6 +148,12 @@ export function TodoCard({ item }: { item: TodoCardData }) {
       <blockquote className="mt-3 border-l-2 border-zinc-300 pl-3 text-sm text-zinc-600 italic dark:border-zinc-600 dark:text-zinc-400">
         In your words: “{item.reasonQuote}”
       </blockquote>
+
+      {item.quoteMatch ? (
+        <p className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          Matches your words ✓
+        </p>
+      ) : null}
 
       {isService ? (
         <details className="mt-4 rounded-lg border border-zinc-200 dark:border-zinc-700">
@@ -193,11 +184,24 @@ export function TodoCard({ item }: { item: TodoCardData }) {
         </p>
       ) : null}
 
-      {isService && reminderLabel ? (
-        <p className="mt-4 text-sm font-medium text-emerald-800 dark:text-emerald-200">
-          Reminder set for {reminderLabel}. It is also on your My reminders
-          page.
-        </p>
+      {isService && reminderLabel && reminderEvent ? (
+        <div className="mt-4">
+          <p className="text-sm font-medium text-emerald-800 dark:text-emerald-200">
+            Reminder set for {reminderLabel}. It is also on your My reminders
+            page.
+          </p>
+          <p className="mt-3 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+            Add it to your calendar:
+          </p>
+          <div className="mt-2">
+            <CalendarButtons
+              event={reminderEvent}
+              downloadEvents={[reminderEvent]}
+              fileName={calendarFileName(reminderEvent.title, item.id)}
+              followupUrl={followupUrl(siteUrl, item.id, 30)}
+            />
+          </div>
+        </div>
       ) : null}
 
       {isService && !reminderLabel ? (
@@ -313,6 +317,8 @@ export function TodoCard({ item }: { item: TodoCardData }) {
           {removeState.error}
         </p>
       ) : null}
+
+      <AiFeedback suggestionId={item.id} initialValue={item.helpful} />
     </li>
   );
 }

@@ -8,6 +8,7 @@ export const EXPORT_TABLES = [
   { value: "calendar-downloads", label: "Calendar downloads" },
   { value: "visits", label: "Visits" },
   { value: "suggestion-runs", label: "Plan attempts" },
+  { value: "ai-runs", label: "AI calls" },
 ] as const;
 
 export type ExportTable = (typeof EXPORT_TABLES)[number]["value"];

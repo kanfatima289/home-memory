@@ -11,6 +11,7 @@ import {
   getTodoItemsForSession,
 } from "@/lib/suggestions";
 import { recordHomeVisit } from "@/lib/visits";
+import { getSiteUrl } from "@/lib/site-url";
 import { RefreshPlanButton } from "./refresh-plan-button";
 import { ReminderCard } from "./reminder-card";
 import { TodoCard } from "./todo-card";
@@ -71,6 +72,8 @@ async function HomeContent() {
 
   await recordHomeVisit(sessionId);
 
+  const siteUrl = await getSiteUrl();
+
   const reminders = await getSuggestionsForSession(sessionId);
   const customerReminders = await getCustomerRemindersForSession(sessionId);
   const todoItems = await getTodoItemsForSession(sessionId);
@@ -90,6 +93,37 @@ async function HomeContent() {
       .map((row) => row.suggestionId)
       .filter((value): value is string => typeof value === "string"),
   );
+
+  const visibleSuggestionIds = [
+    ...reminders,
+    ...customerReminders,
+    ...todoItems,
+  ].map((item) => item.id);
+
+  const helpfulRows =
+    visibleSuggestionIds.length > 0
+      ? await db
+          .select({
+            suggestionId: feedback.suggestionId,
+            value: feedback.value,
+          })
+          .from(feedback)
+          .where(
+            and(
+              eq(feedback.sessionId, sessionId),
+              eq(feedback.kind, "ai_helpful"),
+              inArray(feedback.suggestionId, visibleSuggestionIds),
+            ),
+          )
+      : [];
+
+  const helpfulById = new Map<string, "up" | "down">();
+
+  for (const row of helpfulRows) {
+    if (row.suggestionId && (row.value === "up" || row.value === "down")) {
+      helpfulById.set(row.suggestionId, row.value);
+    }
+  }
 
   return (
     <>
@@ -123,6 +157,8 @@ async function HomeContent() {
                   snoozedUntil: reminder.snoozedUntil?.toISOString() ?? null,
                   answered: answeredIds.has(reminder.id),
                   source: reminder.source,
+                  quoteMatch: reminder.quoteMatch,
+                  helpful: helpfulById.get(reminder.id) ?? null,
                 }}
               />
             ))}
@@ -155,6 +191,8 @@ async function HomeContent() {
                   snoozedUntil: reminder.snoozedUntil?.toISOString() ?? null,
                   answered: answeredIds.has(reminder.id),
                   source: reminder.source,
+                  quoteMatch: reminder.quoteMatch,
+                  helpful: helpfulById.get(reminder.id) ?? null,
                 }}
               />
             ))}
@@ -179,6 +217,7 @@ async function HomeContent() {
               {todoItems.map((item) => (
                 <TodoCard
                   key={item.id}
+                  siteUrl={siteUrl}
                   item={{
                     id: item.id,
                     kind: item.todoKind ?? "unsupported",
@@ -191,6 +230,8 @@ async function HomeContent() {
                     guidanceNote: item.guidanceNote,
                     status: item.status,
                     dueAtIso: item.dueAt?.toISOString() ?? null,
+                    quoteMatch: item.quoteMatch,
+                    helpful: helpfulById.get(item.id) ?? null,
                   }}
                 />
               ))}
@@ -247,10 +288,6 @@ export default function MyHomePage() {
           <HomeContent />
         </Suspense>
       </div>
-
-      <p className="mt-12 max-w-xl text-center text-xs text-zinc-500 dark:text-zinc-400">
-        This is a prototype. It does not book services or contact anyone.
-      </p>
     </main>
   );
 }

@@ -1,11 +1,14 @@
 import Link from "next/link";
+import { getSiteUrl } from "@/lib/site-url";
 import { ProblemForm } from "./problem-form";
 
 export const metadata = {
   title: "Something's wrong | Home Memory",
 };
 
-export default function WrongPage() {
+export default async function WrongPage() {
+  const siteUrl = await getSiteUrl();
+
   return (
     <main className="flex flex-1 flex-col items-center bg-zinc-50 px-6 py-16 dark:bg-black">
       <div className="w-full max-w-2xl">
@@ -25,12 +28,8 @@ export default function WrongPage() {
       </div>
 
       <div className="mt-8 w-full max-w-2xl">
-        <ProblemForm />
+        <ProblemForm siteUrl={siteUrl} />
       </div>
-
-      <p className="mt-12 max-w-xl text-center text-xs text-zinc-500 dark:text-zinc-400">
-        This is a prototype. It does not book services or contact anyone.
-      </p>
     </main>
   );
 }

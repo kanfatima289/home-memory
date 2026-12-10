@@ -96,9 +96,6 @@ export default function FollowupPage(props: PageProps<"/followup">) {
           <FollowupContent searchParams={props.searchParams} />
         </Suspense>
       </div>
-      <p className="mt-12 max-w-xs text-center text-xs text-zinc-500 dark:text-zinc-400">
-        This is a prototype. It does not book services or contact anyone.
-      </p>
     </main>
   );
 }

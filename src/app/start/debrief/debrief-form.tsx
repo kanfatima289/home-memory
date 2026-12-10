@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { PrivacyNotice } from "@/components/privacy-notice";
+import { AiProgress, PLAN_PROGRESS_STEPS } from "@/components/ai-progress";
 import { saveDebrief, type DebriefState } from "../actions";
 
 const MAX_TEXT_LENGTH = 1000;
@@ -134,8 +135,10 @@ export function DebriefForm({ job }: { job: RatedJob }) {
         disabled={pending}
         className="h-12 self-start rounded-full bg-foreground px-8 text-base font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-60 dark:hover:bg-[#ccc]"
       >
-        {pending ? "Preparing your plan…" : "Save my debrief"}
+        {pending ? "Saving…" : "Save my debrief"}
       </button>
+
+      {pending ? <AiProgress steps={PLAN_PROGRESS_STEPS} /> : null}
     </form>
   );
 }

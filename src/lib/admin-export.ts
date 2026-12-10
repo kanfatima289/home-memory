@@ -1,6 +1,7 @@
 import { asc } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  aiRuns,
   calendarDownloads,
   debriefs,
   feedback,
@@ -227,6 +228,7 @@ export async function buildExport(
           id: feedback.id,
           sessionId: feedback.sessionId,
           suggestionId: feedback.suggestionId,
+          problemId: feedback.problemId,
           createdAt: feedback.createdAt,
           kind: feedback.kind,
           value: feedback.value,
@@ -241,6 +243,7 @@ export async function buildExport(
             "id",
             "session_label",
             "suggestion_id",
+            "problem_id",
             "created_at",
             "kind",
             "value",
@@ -249,6 +252,7 @@ export async function buildExport(
             row.id,
             label(row.sessionId),
             row.suggestionId,
+            row.problemId,
             row.createdAt,
             row.kind,
             row.value,
@@ -387,6 +391,33 @@ export async function buildExport(
             row.returned,
             row.quotePassed,
             row.valid,
+          ]),
+        ),
+      };
+    }
+
+    case "ai-runs": {
+      const rows = await db
+        .select({
+          id: aiRuns.id,
+          sessionId: aiRuns.sessionId,
+          createdAt: aiRuns.createdAt,
+          feature: aiRuns.feature,
+          ok: aiRuns.ok,
+        })
+        .from(aiRuns)
+        .orderBy(asc(aiRuns.createdAt), asc(aiRuns.id));
+
+      return {
+        fileName,
+        csv: toCsv(
+          ["id", "session_label", "created_at", "feature", "ok"],
+          rows.map((row) => [
+            row.id,
+            label(row.sessionId),
+            row.createdAt,
+            row.feature,
+            row.ok,
           ]),
         ),
       };

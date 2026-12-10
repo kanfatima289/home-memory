@@ -1,6 +1,7 @@
 import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  aiRuns,
   calendarDownloads,
   debriefs,
   feedback,
@@ -30,6 +31,8 @@ export type AdminStats = {
   downloads: number;
   downloadedReminders: number;
   wouldAct: { value: string; total: number }[];
+  aiHelpful: { value: string; total: number }[];
+  aiCalls: { total: number; failed: number };
   quoteFirstTry: { returned: number; passed: number };
   wrongSessions: number;
   wrongReminderChoices: { choice: string; total: number }[];
@@ -94,6 +97,8 @@ export async function getAdminStats(): Promise<AdminStats> {
     followupRows,
     latestReminderRows,
     latestProblemRows,
+    aiHelpfulRows,
+    aiCallRows,
   ] = await Promise.all([
     db.select({ total: count() }).from(sessions),
     db
@@ -242,6 +247,17 @@ export async function getAdminStats(): Promise<AdminStats> {
       .from(problems)
       .orderBy(desc(problems.createdAt))
       .limit(20),
+    db
+      .select({ value: feedback.value, total: count() })
+      .from(feedback)
+      .where(eq(feedback.kind, "ai_helpful"))
+      .groupBy(feedback.value),
+    db
+      .select({
+        total: count(),
+        failed: sql<number>`count(*) filter (where not ${aiRuns.ok})::int`,
+      })
+      .from(aiRuns),
   ]);
 
   return {
@@ -268,6 +284,11 @@ export async function getAdminStats(): Promise<AdminStats> {
     downloads: downloadsRows[0]?.total ?? 0,
     downloadedReminders: downloadedRemindersRows[0]?.total ?? 0,
     wouldAct: wouldActRows,
+    aiHelpful: aiHelpfulRows,
+    aiCalls: {
+      total: aiCallRows[0]?.total ?? 0,
+      failed: aiCallRows[0]?.failed ?? 0,
+    },
     quoteFirstTry: {
       returned: quoteRows[0]?.returned ?? 0,
       passed: quoteRows[0]?.passed ?? 0,

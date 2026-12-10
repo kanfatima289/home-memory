@@ -12,7 +12,10 @@ import {
   type WouldActState,
 } from "./actions";
 import { SubmitButton } from "@/components/submit-button";
+import { AiBadge } from "@/components/ai-badge";
+import { AiFeedback } from "@/components/ai-feedback";
 import { sourceLabel } from "@/lib/reminder-source";
+import type { AiHelpfulValue } from "@/lib/ai-feedback";
 
 const initialStatusState: SuggestionActionState = { status: null, error: null };
 const initialAnswerState: WouldActState = { answered: false, error: null };
@@ -36,6 +39,8 @@ export type ReminderCardData = {
   snoozedUntil: string | null;
   answered: boolean;
   source: string;
+  quoteMatch: boolean;
+  helpful: AiHelpfulValue | null;
 };
 
 export function ReminderCard({ reminder }: { reminder: ReminderCardData }) {
@@ -67,6 +72,9 @@ export function ReminderCard({ reminder }: { reminder: ReminderCardData }) {
               {sourceLabel(reminder.source)}
             </span>
           ) : null}
+          <AiBadge
+            variant={reminder.source === "plan" ? "plan" : "typed"}
+          />
         </div>
         <div className="flex items-center gap-2">
           <span
@@ -89,6 +97,12 @@ export function ReminderCard({ reminder }: { reminder: ReminderCardData }) {
       <blockquote className="mt-3 border-l-2 border-zinc-300 pl-3 text-sm text-zinc-600 italic dark:border-zinc-600 dark:text-zinc-400">
         Because you said: “{reminder.reasonQuote}”
       </blockquote>
+
+      {reminder.quoteMatch ? (
+        <p className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          Matches your words ✓
+        </p>
+      ) : null}
 
       <details className="mt-4 rounded-lg border border-zinc-200 dark:border-zinc-700">
         <summary className="cursor-pointer px-4 py-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
@@ -181,6 +195,11 @@ export function ReminderCard({ reminder }: { reminder: ReminderCardData }) {
           Thanks — noted.
         </p>
       ) : null}
+
+      <AiFeedback
+        suggestionId={reminder.id}
+        initialValue={reminder.helpful}
+      />
     </li>
   );
 }
