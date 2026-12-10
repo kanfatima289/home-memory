@@ -6,11 +6,13 @@ import { db } from "@/db";
 import { debriefs, sessions } from "@/db/schema";
 import { isServiceCategory } from "@/lib/categories";
 import { ensureSessionId, getSessionId } from "@/lib/session";
-import { generateSuggestionsForSession } from "@/lib/suggestions";
+import {
+  generateSuggestionsForSession,
+  getSuggestionsForSession,
+} from "@/lib/suggestions";
 
 export type RatingState = {
   error: string | null;
-  thanks: boolean;
 };
 
 const MAX_TEXT_LENGTH = 1000;
@@ -37,15 +39,15 @@ export async function saveRating(
   const rating = Number(formData.get("rating"));
 
   if (!isServiceCategory(category)) {
-    return { error: "Please choose the service you're rating.", thanks: false };
+    return { error: "Please choose the service you're rating." };
   }
 
   if (!MONTH_PATTERN.test(month) || month > currentMonth()) {
-    return { error: "Please choose a valid past month and year.", thanks: false };
+    return { error: "Please choose a valid past month and year." };
   }
 
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    return { error: "Please choose a rating from 1 to 5 stars.", thanks: false };
+    return { error: "Please choose a rating from 1 to 5 stars." };
   }
 
   const sessionId = await ensureSessionId();
@@ -73,7 +75,6 @@ export async function saveRating(
   } catch {
     return {
       error: "We couldn't save your rating just now. Please try again.",
-      thanks: false,
     };
   }
 
@@ -81,7 +82,7 @@ export async function saveRating(
     redirect("/start/debrief");
   }
 
-  return { error: null, thanks: true };
+  redirect("/start/thanks");
 }
 
 export type DebriefState = {
@@ -149,11 +150,25 @@ export async function saveDebrief(
     };
   }
 
+  let planReady = false;
+  let planFailed = false;
+
   try {
-    await generateSuggestionsForSession(session.id);
+    planReady = await generateSuggestionsForSession(session.id);
   } catch {
-    // The debrief is already saved; home offers a manual refresh.
+    // The debrief is saved. My plan shows a friendly message and a retry.
+    planFailed = true;
   }
 
-  redirect("/home");
+  // When all 3 plan slots are already taken by kept reminders, nothing new can
+  // be added, but the plan itself is complete.
+  if (!planReady && !planFailed) {
+    try {
+      planReady = (await getSuggestionsForSession(session.id)).length > 0;
+    } catch {
+      planReady = false;
+    }
+  }
+
+  redirect(planReady ? "/home?plan=ready" : "/home?plan=failed");
 }

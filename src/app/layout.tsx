@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { NavBar } from "@/components/nav-bar";
 import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 
@@ -41,7 +42,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      {/* Space at the bottom on phones so the fixed tab bar never covers content. */}
+      <body className="min-h-full flex flex-col pb-16 sm:pb-0">
+        <NavBar />
         {children}
         <SiteFooter />
       </body>

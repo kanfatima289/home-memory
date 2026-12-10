@@ -16,7 +16,7 @@ function Landing() {
         Remember what your home needs next
       </p>
       <Link
-        href="/home"
+        href="/start"
         className="mt-8 flex h-12 items-center rounded-full bg-foreground px-8 text-base font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
       >
         Start
@@ -35,23 +35,30 @@ function Landing() {
   );
 }
 
+// Where a customer opening the site root lands:
+// - a saved debrief sends them to My plan;
+// - a session without a saved debrief (rated 1-3 stars, or left halfway) goes
+//   to the rating screen;
+// - a browser with no session yet sees the landing page first.
 async function HomeGate() {
   const sessionId = await getSessionId();
 
-  if (sessionId) {
-    const [saved] = await db
-      .select({ total: count() })
-      .from(debriefs)
-      .where(
-        and(eq(debriefs.sessionId, sessionId), isNotNull(debriefs.savedAt)),
-      );
-
-    if ((saved?.total ?? 0) > 0) {
-      redirect("/home");
-    }
+  if (!sessionId) {
+    return <Landing />;
   }
 
-  return <Landing />;
+  const [saved] = await db
+    .select({ total: count() })
+    .from(debriefs)
+    .where(
+      and(eq(debriefs.sessionId, sessionId), isNotNull(debriefs.savedAt)),
+    );
+
+  if ((saved?.total ?? 0) > 0) {
+    redirect("/home");
+  }
+
+  redirect("/start");
 }
 
 export default function Home() {

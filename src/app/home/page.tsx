@@ -1,9 +1,8 @@
-import { and, count, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull } from "drizzle-orm";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { db } from "@/db";
-import { debriefs, feedback, sessions, suggestions } from "@/db/schema";
+import { debriefs, feedback, sessions } from "@/db/schema";
 import { getSessionId } from "@/lib/session";
 import {
   getCustomerRemindersForSession,
@@ -12,6 +11,7 @@ import {
 } from "@/lib/suggestions";
 import { recordHomeVisit } from "@/lib/visits";
 import { getSiteUrl } from "@/lib/site-url";
+import { PlanNoticeBanner, type PlanNotice } from "./plan-notice-banner";
 import { RefreshPlanButton } from "./refresh-plan-button";
 import { ReminderCard } from "./reminder-card";
 import { TodoCard } from "./todo-card";
@@ -21,72 +21,61 @@ export const metadata = {
   title: "My Home | Home Memory",
 };
 
-async function HomeContent() {
+async function HomeContent({
+  searchParams,
+}: Pick<PageProps<"/home">, "searchParams">) {
+  const { plan } = await searchParams;
+  const planNotice: PlanNotice | null =
+    plan === "ready" || plan === "failed" ? plan : null;
+
   const sessionId = await getSessionId();
 
-  if (!sessionId) {
-    redirect("/start");
+  const session = sessionId
+    ? (
+        await db
+          .select()
+          .from(sessions)
+          .where(eq(sessions.id, sessionId))
+          .limit(1)
+      )[0]
+    : undefined;
+
+  let hasSavedDebrief = false;
+
+  if (sessionId && session) {
+    const [saved] = await db
+      .select({ total: count() })
+      .from(debriefs)
+      .where(
+        and(eq(debriefs.sessionId, sessionId), isNotNull(debriefs.savedAt)),
+      );
+
+    hasSavedDebrief = (saved?.total ?? 0) > 0;
+
+    await recordHomeVisit(sessionId);
   }
-
-  const [saved] = await db
-    .select({ total: count() })
-    .from(debriefs)
-    .where(
-      and(eq(debriefs.sessionId, sessionId), isNotNull(debriefs.savedAt)),
-    );
-
-  // A customer who set a reminder or keeps a to-do item can open My Home even
-  // without a saved debrief, so their things are never invisible.
-  const [customerSaved] = await db
-    .select({ total: count() })
-    .from(suggestions)
-    .where(
-      and(
-        eq(suggestions.sessionId, sessionId),
-        or(
-          and(
-            ne(suggestions.source, "plan"),
-            inArray(suggestions.status, ["saved", "snoozed"]),
-          ),
-          and(
-            eq(suggestions.source, "todo"),
-            inArray(suggestions.status, ["shown", "saved", "snoozed"]),
-          ),
-        ),
-      ),
-    );
-
-  if ((!saved || saved.total === 0) && (!customerSaved || customerSaved.total === 0)) {
-    redirect("/start");
-  }
-
-  const [session] = await db
-    .select()
-    .from(sessions)
-    .where(eq(sessions.id, sessionId))
-    .limit(1);
-
-  if (!session) {
-    redirect("/start");
-  }
-
-  await recordHomeVisit(sessionId);
 
   const siteUrl = await getSiteUrl();
 
-  const reminders = await getSuggestionsForSession(sessionId);
-  const customerReminders = await getCustomerRemindersForSession(sessionId);
-  const todoItems = await getTodoItemsForSession(sessionId);
+  // Without a session row there is nothing saved yet, so every list is empty
+  // and the page still shows the to-do form and the tab bar.
+  const reminders = session ? await getSuggestionsForSession(session.id) : [];
+  const customerReminders = session
+    ? await getCustomerRemindersForSession(session.id)
+    : [];
+  const todoItems = session ? await getTodoItemsForSession(session.id) : [];
 
-  const answeredRows = await db
-    .select({ suggestionId: feedback.suggestionId })
-    .from(feedback)
-    .where(
-      and(
-        eq(feedback.sessionId, sessionId),
-        eq(feedback.kind, "would_act"),
-      ),
-    );
+  const answeredRows = session
+    ? await db
+        .select({ suggestionId: feedback.suggestionId })
+        .from(feedback)
+        .where(
+          and(
+            eq(feedback.sessionId, session.id),
+            eq(feedback.kind, "would_act"),
+          ),
+        )
+    : [];
 
   const answeredIds = new Set(
     answeredRows
@@ -101,7 +90,7 @@ async function HomeContent() {
   ].map((item) => item.id);
 
   const helpfulRows =
-    visibleSuggestionIds.length > 0
+    session && visibleSuggestionIds.length > 0
       ? await db
           .select({
             suggestionId: feedback.suggestionId,
@@ -110,7 +99,7 @@ async function HomeContent() {
           .from(feedback)
           .where(
             and(
-              eq(feedback.sessionId, sessionId),
+              eq(feedback.sessionId, session.id),
               eq(feedback.kind, "ai_helpful"),
               inArray(feedback.suggestionId, visibleSuggestionIds),
             ),
@@ -127,18 +116,48 @@ async function HomeContent() {
 
   return (
     <>
-      <section className="w-full max-w-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold text-black dark:text-zinc-50">
-            Your next 90 days
-          </h2>
-          <RefreshPlanButton />
-        </div>
+      {planNotice ? (
+        <section className="w-full max-w-2xl">
+          <PlanNoticeBanner status={planNotice} />
+        </section>
+      ) : null}
 
-        {reminders.length === 0 ? (
-          <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">
-            Your plan isn&apos;t ready yet. Try Refresh my plan.
-          </p>
+      <section className="w-full max-w-2xl">
+        <h2 className="text-xl font-semibold text-black dark:text-zinc-50">
+          Your next 90 days
+        </h2>
+
+        {!hasSavedDebrief ? (
+          <div className="mt-4">
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Your plan appears after you rate a job you were happy with.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Link
+                href="/start"
+                className="inline-flex h-10 items-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
+              >
+                Rate a job
+              </Link>
+              <Link
+                href="/wrong"
+                className="text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
+              >
+                Something&apos;s wrong at home? →
+              </Link>
+            </div>
+          </div>
+        ) : reminders.length === 0 ? (
+          <div className="mt-4">
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Your plan isn&apos;t ready yet.
+            </p>
+            {planNotice === "failed" ? null : (
+              <div className="mt-2">
+                <RefreshPlanButton />
+              </div>
+            )}
+          </div>
         ) : (
           <ul className="mt-4 flex w-full flex-col gap-4">
             {reminders.map((reminder) => (
@@ -239,11 +258,20 @@ async function HomeContent() {
           </>
         ) : null}
       </section>
+
+      <section className="w-full max-w-2xl pb-2">
+        <Link
+          href="/start"
+          className="inline-flex h-10 items-center rounded-full border border-zinc-300 px-5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+        >
+          Add another job
+        </Link>
+      </section>
     </>
   );
 }
 
-export default function MyHomePage() {
+export default function MyHomePage(props: PageProps<"/home">) {
   return (
     <main className="flex flex-1 flex-col items-center bg-zinc-50 px-6 py-16 dark:bg-black">
       <div className="w-full max-w-2xl">
@@ -259,33 +287,13 @@ export default function MyHomePage() {
         <p className="mt-2 text-zinc-600 dark:text-zinc-400">
           Your plan and everything you&apos;ve noted about home.
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Link
-            href="/start"
-            className="flex h-10 items-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
-          >
-            Rate another job
-          </Link>
-          <Link
-            href="/reminders"
-            className="text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
-          >
-            My reminders
-          </Link>
-          <Link
-            href="/wrong"
-            className="text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
-          >
-            Something&apos;s wrong
-          </Link>
-        </div>
       </div>
 
       <div className="mt-8 flex w-full flex-col items-center gap-6">
         <Suspense
           fallback={<p className="text-sm text-zinc-500">Loading…</p>}
         >
-          <HomeContent />
+          <HomeContent searchParams={props.searchParams} />
         </Suspense>
       </div>
     </main>

@@ -19,7 +19,7 @@ export function RefreshPlanButton() {
         disabled={pending}
         className="rounded-full border border-zinc-300 px-4 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
       >
-        {pending ? "Refreshing…" : "Refresh my plan"}
+        {pending ? "Trying again…" : "Try again"}
       </button>
       {pending ? <AiProgress steps={PLAN_PROGRESS_STEPS} /> : null}
       {state.error ? (

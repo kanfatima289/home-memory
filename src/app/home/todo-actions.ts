@@ -2,7 +2,6 @@
 
 import { and, count, eq, inArray, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { feedback, sessions, suggestions } from "@/db/schema";
 import {
@@ -10,7 +9,7 @@ import {
   formatDueLabel,
   isReminderChoice,
 } from "@/lib/reminder-when";
-import { getSessionId } from "@/lib/session";
+import { ensureSessionId } from "@/lib/session";
 import { recordAiRun } from "@/lib/ai-runs";
 import {
   CUSTOM_REMINDER_LIMIT_MESSAGE,
@@ -19,6 +18,7 @@ import {
 } from "@/lib/suggestion-validation";
 import {
   MAX_TODO_TEXT_LENGTH,
+  TodoAnalysisFailure,
   analyzeTodo,
 } from "@/lib/todo-analysis";
 import { SAFETY_NOTE } from "@/lib/problem-analysis";
@@ -34,14 +34,19 @@ const UPDATE_ERROR = "We couldn't update that just now. Please try again.";
 
 const REMINDER_ERROR = "We couldn't save that reminder just now. Please try again.";
 
+// Logs the real reason a to-do action failed, for the terminal and Vercel logs.
+// Only the stage and the error text are printed: never the API key, request
+// headers or the customer's own text.
+function logTodoFailure(stage: string, error: unknown): void {
+  const name = error instanceof Error ? error.name : "UnknownError";
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`[todo] add failed at ${stage}: ${name}: ${message}`);
+}
+
+// My plan works without a rating, so a to-do item can be the first thing a
+// customer does. A fresh anonymous session is created in that case.
 async function requireSession(): Promise<string> {
-  const sessionId = await getSessionId();
-
-  if (!sessionId) {
-    redirect("/start");
-  }
-
-  return sessionId;
+  return ensureSessionId();
 }
 
 export type TodoAddState = {
@@ -95,7 +100,8 @@ export async function addTodoItem(
     if ((used?.total ?? 0) >= MAX_TODO_ITEMS) {
       return { error: TODO_LIMIT_MESSAGE, addedId: null };
     }
-  } catch {
+  } catch (error) {
+    logTodoFailure("database write", error);
     return { error: ADD_ERROR, addedId: null };
   }
 
@@ -103,7 +109,10 @@ export async function addTodoItem(
 
   try {
     analysis = await analyzeTodo(text);
-  } catch {
+  } catch (error) {
+    const stage =
+      error instanceof TodoAnalysisFailure ? error.stage : "AI call";
+    logTodoFailure(stage, error);
     await recordAiRun(sessionId, "todo", false);
     return {
       error: "We couldn't look at that just now. Please try again.",
@@ -163,7 +172,8 @@ export async function addTodoItem(
 
     revalidatePath("/home");
     return { error: null, addedId: inserted.id };
-  } catch {
+  } catch (error) {
+    logTodoFailure("database write", error);
     return { error: ADD_ERROR, addedId: null };
   }
 }

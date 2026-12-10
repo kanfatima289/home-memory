@@ -1,6 +1,5 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { db } from "@/db";
 import { feedback, suggestions } from "@/db/schema";
@@ -15,10 +14,11 @@ export const metadata = {
 function EmptyReminders() {
   return (
     <div className="mt-8 flex flex-col items-center text-center">
-      <p className="max-w-md text-zinc-700 dark:text-zinc-300">
-        You haven&apos;t saved any reminders yet. Choose Save as reminder on any
-        plan item, set a reminder from Something&apos;s wrong, or use Remind me
-        to book on your to-do list, to keep it here.
+      <p className="text-zinc-700 dark:text-zinc-300">No reminders yet.</p>
+      <p className="mt-2 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
+        Choose Save as reminder on any plan item, set a reminder from
+        Something&apos;s wrong, or use Remind me to book on your to-do list, to
+        keep it here.
       </p>
       <Link
         href="/home"
@@ -34,7 +34,7 @@ async function RemindersContent() {
   const sessionId = await getSessionId();
 
   if (!sessionId) {
-    redirect("/start");
+    return <EmptyReminders />;
   }
 
   const siteUrl = await getSiteUrl();
