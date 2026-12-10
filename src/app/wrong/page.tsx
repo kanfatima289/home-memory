@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { getSiteUrl } from "@/lib/site-url";
 import { ProblemForm } from "./problem-form";
 
@@ -6,9 +7,15 @@ export const metadata = {
   title: "Something's wrong | Home Memory",
 };
 
-export default async function WrongPage() {
+// getSiteUrl() reads request headers when no site URL is configured, so it
+// must run inside Suspense. Otherwise the page cannot be prerendered.
+async function WrongContent() {
   const siteUrl = await getSiteUrl();
 
+  return <ProblemForm siteUrl={siteUrl} />;
+}
+
+export default function WrongPage() {
   return (
     <main className="flex flex-1 flex-col items-center bg-zinc-50 px-6 py-16 dark:bg-black">
       <div className="w-full max-w-2xl">
@@ -28,7 +35,9 @@ export default async function WrongPage() {
       </div>
 
       <div className="mt-8 w-full max-w-2xl">
-        <ProblemForm siteUrl={siteUrl} />
+        <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+          <WrongContent />
+        </Suspense>
       </div>
     </main>
   );
