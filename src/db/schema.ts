@@ -1,0 +1,243 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+const newId = () => crypto.randomUUID();
+
+const createdAtColumn = () =>
+  timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+export const confidenceEnum = pgEnum("confidence", ["High", "Medium", "Low"]);
+
+export const suggestionStatusEnum = pgEnum("suggestion_status", [
+  "shown",
+  "saved",
+  "snoozed",
+  "not_needed",
+]);
+
+export const feedbackKindEnum = pgEnum("feedback_kind", [
+  "would_act",
+  "saved",
+  "snoozed",
+  "not_needed",
+]);
+
+export const followupOutcomeEnum = pgEnum("followup_outcome", [
+  "booked_urban_company",
+  "went_local",
+  "did_it_myself",
+  "did_not_need_it",
+]);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    createdAt: createdAtColumn(),
+    lastJobWentWell: boolean("last_job_went_well").notNull().default(false),
+    rebookedWithin90d: boolean("rebooked_within_90d").notNull().default(false),
+    anythingElse: text("anything_else"),
+    source: text("source").notNull().default("screener"),
+  },
+  (table) => [
+    check(
+      "sessions_source_check",
+      sql`${table.source} in ('screener', 'rating', 'wrong')`,
+    ),
+  ],
+);
+
+export const visits = pgTable(
+  "visits",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    page: text("page").notNull(),
+    visitedOn: date("visited_on").notNull(),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    uniqueIndex("visits_session_page_day_idx").on(
+      table.sessionId,
+      table.page,
+      table.visitedOn,
+    ),
+    index("visits_session_id_idx").on(table.sessionId),
+  ],
+);
+
+export const debriefs = pgTable(
+  "debriefs",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    category: text("category").notNull(),
+    doneMonth: text("done_month").notNull(),
+    rating: integer("rating"),
+    proPointedOut: text("pro_pointed_out"),
+    leftUndone: text("left_undone"),
+    noticed: text("noticed"),
+    anythingElse: text("anything_else"),
+    savedAt: timestamp("saved_at", { withTimezone: true }),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    check(
+      "debriefs_rating_check",
+      sql`${table.rating} is null or (${table.rating} >= 1 and ${table.rating} <= 5)`,
+    ),
+    index("debriefs_session_id_idx").on(table.sessionId),
+  ],
+);
+
+export const suggestions = pgTable(
+  "suggestions",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    debriefId: text("debrief_id").references(() => debriefs.id, {
+      onDelete: "set null",
+    }),
+    category: text("category").notNull(),
+    title: text("title").notNull(),
+    dueText: text("due_text").notNull(),
+    dueInDays: integer("due_in_days").notNull(),
+    confidence: confidenceEnum("confidence").notNull(),
+    reasonQuote: text("reason_quote").notNull(),
+    readyBrief: text("ready_brief").notNull(),
+    guidanceNote: text("guidance_note").notNull(),
+    status: suggestionStatusEnum("status").notNull().default("shown"),
+    snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    check(
+      "suggestions_due_in_days_check",
+      sql`${table.dueInDays} >= 0 and ${table.dueInDays} <= 90`,
+    ),
+    index("suggestions_session_id_idx").on(table.sessionId),
+    index("suggestions_debrief_id_idx").on(table.debriefId),
+  ],
+);
+
+export const problems = pgTable(
+  "problems",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    description: text("description").notNull(),
+    aiCategory: text("ai_category").notNull(),
+    aiCheck: text("ai_check").notNull(),
+    aiProperFix: text("ai_proper_fix").notNull(),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [index("problems_session_id_idx").on(table.sessionId)],
+);
+
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    suggestionId: text("suggestion_id").references(() => suggestions.id, {
+      onDelete: "set null",
+    }),
+    kind: feedbackKindEnum("kind").notNull(),
+    value: text("value").notNull(),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    index("feedback_session_id_idx").on(table.sessionId),
+    index("feedback_suggestion_id_idx").on(table.suggestionId),
+  ],
+);
+
+export const followups = pgTable(
+  "followups",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    suggestionId: text("suggestion_id").references(() => suggestions.id, {
+      onDelete: "set null",
+    }),
+    outcome: followupOutcomeEnum("outcome").notNull(),
+    checkpoint: integer("checkpoint").notNull(),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    check(
+      "followups_checkpoint_check",
+      sql`${table.checkpoint} in (30, 60, 90)`,
+    ),
+    index("followups_session_id_idx").on(table.sessionId),
+    index("followups_suggestion_id_idx").on(table.suggestionId),
+    uniqueIndex("followups_suggestion_checkpoint_idx").on(
+      table.suggestionId,
+      table.checkpoint,
+    ),
+  ],
+);
+
+export const calendarDownloads = pgTable(
+  "calendar_downloads",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    suggestionId: text("suggestion_id").references(() => suggestions.id, {
+      onDelete: "set null",
+    }),
+    withFollowups: boolean("with_followups").notNull().default(false),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    index("calendar_downloads_session_id_idx").on(table.sessionId),
+    index("calendar_downloads_suggestion_id_idx").on(table.suggestionId),
+  ],
+);
+
+export const suggestionRuns = pgTable(
+  "suggestion_runs",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    attempt: integer("attempt").notNull(),
+    returned: integer("returned").notNull(),
+    quotePassed: integer("quote_passed").notNull(),
+    valid: integer("valid").notNull(),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    check(
+      "suggestion_runs_counts_check",
+      sql`${table.attempt} >= 1 and ${table.returned} >= 0 and ${table.quotePassed} >= 0 and ${table.quotePassed} <= ${table.returned} and ${table.valid} >= 0 and ${table.valid} <= ${table.returned}`,
+    ),
+    index("suggestion_runs_session_id_idx").on(table.sessionId),
+  ],
+);

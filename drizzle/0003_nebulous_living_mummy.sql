@@ -1,0 +1,2 @@
+ALTER TABLE "sessions" ADD COLUMN "source" text DEFAULT 'screener' NOT NULL;--> statement-breakpoint
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_source_check" CHECK ("sessions"."source" in ('screener', 'wrong'));

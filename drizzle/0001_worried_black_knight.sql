@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "anything_else" text;

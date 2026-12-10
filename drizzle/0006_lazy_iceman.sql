@@ -1,0 +1,1 @@
+ALTER TABLE "suggestions" ADD CONSTRAINT "suggestions_due_in_days_check" CHECK ("suggestions"."due_in_days" >= 0 and "suggestions"."due_in_days" <= 90);

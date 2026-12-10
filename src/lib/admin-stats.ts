@@ -1,0 +1,217 @@
+import { count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  calendarDownloads,
+  debriefs,
+  feedback,
+  followups,
+  problems,
+  sessions,
+  suggestions,
+  suggestionRuns,
+  visits,
+} from "@/db/schema";
+import type { FollowupOutcome } from "@/lib/followup";
+import { getSessionLabels } from "@/lib/session-labels";
+
+export type AdminStats = {
+  totalSessions: number;
+  ratingSubmissions: number;
+  ratingStars: { stars: number; total: number }[];
+  ratedSessions: number;
+  goodRatingSessions: number;
+  lowRatingSessions: number;
+  returnedLaterSessions: number;
+  homeVisitDays: { label: string; days: number }[];
+  debriefSessions: number;
+  remindersShown: number;
+  remindersSaved: number;
+  remindersNotNeeded: number;
+  downloads: number;
+  downloadedReminders: number;
+  wouldAct: { value: string; total: number }[];
+  quoteFirstTry: { returned: number; passed: number };
+  wrongSessions: number;
+  followups: { checkpoint: number; outcome: FollowupOutcome; total: number }[];
+  latestReminders: {
+    category: string;
+    title: string;
+    confidence: string;
+    status: string;
+    reasonQuote: string;
+    createdAt: Date;
+  }[];
+  latestProblems: {
+    description: string;
+    aiCategory: string;
+    createdAt: Date;
+  }[];
+};
+
+export async function getAdminStats(): Promise<AdminStats> {
+  const labels = await getSessionLabels();
+
+  const ratedBySession = db
+    .select({
+      sessionId: debriefs.sessionId,
+      topRating: sql<number>`max(${debriefs.rating})::int`.as("top_rating"),
+    })
+    .from(debriefs)
+    .where(isNotNull(debriefs.rating))
+    .groupBy(debriefs.sessionId)
+    .as("rated_sessions");
+
+  const [
+    totalSessionsRows,
+    ratingSubmissionsRows,
+    ratingStarsRows,
+    ratedSessionRows,
+    returnedLaterRows,
+    visitDayRows,
+    debriefSessionsRows,
+    remindersShownRows,
+    remindersSavedRows,
+    remindersNotNeededRows,
+    downloadsRows,
+    downloadedRemindersRows,
+    wouldActRows,
+    quoteRows,
+    wrongSessionsRows,
+    followupRows,
+    latestReminderRows,
+    latestProblemRows,
+  ] = await Promise.all([
+    db.select({ total: count() }).from(sessions),
+    db
+      .select({ total: count() })
+      .from(debriefs)
+      .where(isNotNull(debriefs.rating)),
+    db
+      .select({ stars: debriefs.rating, total: count() })
+      .from(debriefs)
+      .where(isNotNull(debriefs.rating))
+      .groupBy(debriefs.rating),
+    db
+      .select({
+        rated: count(),
+        good: sql<number>`count(*) filter (where ${ratedBySession.topRating} >= 4)::int`,
+        low: sql<number>`count(*) filter (where ${ratedBySession.topRating} <= 3)::int`,
+      })
+      .from(ratedBySession),
+    db.execute(sql`
+      select count(*)::int as total
+      from (
+        select session_id
+        from visits
+        where page = 'home'
+        group by session_id
+        having count(distinct visited_on) >= 2
+      ) returning_sessions
+    `),
+    db
+      .select({
+        sessionId: visits.sessionId,
+        days: sql<number>`count(distinct ${visits.visitedOn})::int`,
+      })
+      .from(visits)
+      .where(eq(visits.page, "home"))
+      .groupBy(visits.sessionId),
+    db
+      .select({ total: count() })
+      .from(debriefs)
+      .where(isNotNull(debriefs.savedAt)),
+    db.select({ total: count() }).from(suggestions),
+    db
+      .select({ total: sql<number>`count(distinct ${feedback.suggestionId})::int` })
+      .from(feedback)
+      .where(eq(feedback.kind, "saved")),
+    db
+      .select({ total: sql<number>`count(distinct ${feedback.suggestionId})::int` })
+      .from(feedback)
+      .where(eq(feedback.kind, "not_needed")),
+    db.select({ total: count() }).from(calendarDownloads),
+    db
+      .select({
+        total: sql<number>`count(distinct ${calendarDownloads.suggestionId})::int`,
+      })
+      .from(calendarDownloads),
+    db
+      .select({ value: feedback.value, total: count() })
+      .from(feedback)
+      .where(eq(feedback.kind, "would_act"))
+      .groupBy(feedback.value),
+    db
+      .select({
+        returned: sql<number>`coalesce(sum(${suggestionRuns.returned}), 0)::int`,
+        passed: sql<number>`coalesce(sum(${suggestionRuns.quotePassed}), 0)::int`,
+      })
+      .from(suggestionRuns)
+      .where(eq(suggestionRuns.attempt, 1)),
+    db
+      .select({ total: sql<number>`count(distinct ${problems.sessionId})::int` })
+      .from(problems),
+    db
+      .select({
+        checkpoint: followups.checkpoint,
+        outcome: followups.outcome,
+        total: count(),
+      })
+      .from(followups)
+      .groupBy(followups.checkpoint, followups.outcome),
+    db
+      .select({
+        category: suggestions.category,
+        title: suggestions.title,
+        confidence: suggestions.confidence,
+        status: suggestions.status,
+        reasonQuote: suggestions.reasonQuote,
+        createdAt: suggestions.createdAt,
+      })
+      .from(suggestions)
+      .orderBy(desc(suggestions.createdAt))
+      .limit(20),
+    db
+      .select({
+        description: problems.description,
+        aiCategory: problems.aiCategory,
+        createdAt: problems.createdAt,
+      })
+      .from(problems)
+      .orderBy(desc(problems.createdAt))
+      .limit(20),
+  ]);
+
+  return {
+    totalSessions: totalSessionsRows[0]?.total ?? 0,
+    ratingSubmissions: ratingSubmissionsRows[0]?.total ?? 0,
+    ratingStars: [5, 4, 3, 2, 1].map((stars) => ({
+      stars,
+      total: ratingStarsRows.find((row) => row.stars === stars)?.total ?? 0,
+    })),
+    ratedSessions: ratedSessionRows[0]?.rated ?? 0,
+    goodRatingSessions: ratedSessionRows[0]?.good ?? 0,
+    lowRatingSessions: ratedSessionRows[0]?.low ?? 0,
+    returnedLaterSessions: Number(returnedLaterRows.rows[0]?.total ?? 0),
+    homeVisitDays: visitDayRows
+      .map((row) => ({
+        label: labels.get(row.sessionId) ?? "unknown",
+        days: row.days,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    debriefSessions: debriefSessionsRows[0]?.total ?? 0,
+    remindersShown: remindersShownRows[0]?.total ?? 0,
+    remindersSaved: remindersSavedRows[0]?.total ?? 0,
+    remindersNotNeeded: remindersNotNeededRows[0]?.total ?? 0,
+    downloads: downloadsRows[0]?.total ?? 0,
+    downloadedReminders: downloadedRemindersRows[0]?.total ?? 0,
+    wouldAct: wouldActRows,
+    quoteFirstTry: {
+      returned: quoteRows[0]?.returned ?? 0,
+      passed: quoteRows[0]?.passed ?? 0,
+    },
+    wrongSessions: wrongSessionsRows[0]?.total ?? 0,
+    followups: followupRows,
+    latestReminders: latestReminderRows,
+    latestProblems: latestProblemRows,
+  };
+}

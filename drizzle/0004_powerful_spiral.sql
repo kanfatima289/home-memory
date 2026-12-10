@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "followups_suggestion_checkpoint_idx" ON "followups" USING btree ("suggestion_id","checkpoint");

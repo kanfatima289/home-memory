@@ -1,0 +1,239 @@
+import { isServiceCategory } from "./categories";
+import { hasBannedContent } from "./content-guard";
+
+export const MAX_REMINDERS = 3;
+export const GUIDANCE_NOTE =
+  "General guidance, not a booking or a promise. Ask your pro if you're unsure.";
+
+export type Confidence = "High" | "Medium" | "Low";
+
+const CONFIDENCE_VALUES: Confidence[] = ["High", "Medium", "Low"];
+
+export type ReminderDebrief = {
+  id: string;
+  category: string;
+  doneMonth: string;
+  proPointedOut: string | null;
+  leftUndone: string | null;
+  noticed: string | null;
+};
+
+export type ValidatedReminder = {
+  category: string;
+  title: string;
+  dueText: string;
+  dueInDays: number;
+  confidence: Confidence;
+  reasonQuote: string;
+  readyBrief: string;
+  debriefId: string | null;
+};
+
+function text(value: unknown, maxLength: number): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+
+  if (trimmed.length === 0 || trimmed.length > maxLength) {
+    return null;
+  }
+
+  return trimmed;
+}
+
+function normalize(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function containsQuote(source: string | null, quote: string): boolean {
+  if (!source) {
+    return false;
+  }
+
+  return normalize(source).includes(normalize(quote));
+}
+
+function noteFields(debrief: ReminderDebrief): (string | null)[] {
+  return [debrief.proPointedOut, debrief.leftUndone, debrief.noticed];
+}
+
+function readReadyBrief(value: unknown): string | null {
+  if (!Array.isArray(value) || value.length < 3 || value.length > 5) {
+    return null;
+  }
+
+  const lines: string[] = [];
+
+  for (const line of value) {
+    const trimmed = text(line, 200);
+    if (!trimmed) {
+      return null;
+    }
+    lines.push(trimmed);
+  }
+
+  return lines.join("\n");
+}
+
+function readConfidence(value: unknown): Confidence | null {
+  return typeof value === "string" &&
+    (CONFIDENCE_VALUES as string[]).includes(value)
+    ? (value as Confidence)
+    : null;
+}
+
+function readReminder(
+  raw: unknown,
+  debriefs: ReminderDebrief[],
+  anythingElse: string | null,
+): ValidatedReminder | null {
+  if (typeof raw !== "object" || raw === null) {
+    return null;
+  }
+
+  const record = raw as Record<string, unknown>;
+
+  const category = text(record.category, 60);
+  const title = text(record.title, 120);
+  const rawDueText = text(record.due_text, 120);
+  const dueText = rawDueText?.replace(/^due[\s:,-]*/i, "").trim() || null;
+  const reasonQuote = text(record.reason_quote, 200);
+  const confidence = readConfidence(record.confidence);
+  const readyBrief = readReadyBrief(record.ready_brief);
+  const dueInDays = record.due_in_days;
+
+  if (
+    !category ||
+    !title ||
+    !dueText ||
+    !reasonQuote ||
+    !confidence ||
+    !readyBrief
+  ) {
+    return null;
+  }
+
+  if (!isServiceCategory(category)) {
+    return null;
+  }
+
+  if (
+    hasBannedContent(category) ||
+    hasBannedContent(title) ||
+    hasBannedContent(dueText) ||
+    hasBannedContent(reasonQuote) ||
+    readyBrief.split("\n").some(hasBannedContent)
+  ) {
+    return null;
+  }
+
+  if (
+    typeof dueInDays !== "number" ||
+    !Number.isInteger(dueInDays) ||
+    dueInDays < 0 ||
+    dueInDays > 90
+  ) {
+    return null;
+  }
+
+  const quoteSources = [
+    ...debriefs.flatMap(noteFields),
+    anythingElse,
+  ].filter((source): source is string => typeof source === "string");
+
+  if (!quoteSources.some((source) => containsQuote(source, reasonQuote))) {
+    return null;
+  }
+
+  const matchingDebriefs = debriefs.filter((debrief) =>
+    noteFields(debrief).some((source) => containsQuote(source, reasonQuote)),
+  );
+
+  return {
+    category,
+    title,
+    dueText,
+    dueInDays,
+    confidence,
+    reasonQuote,
+    readyBrief,
+    debriefId: matchingDebriefs.length === 1 ? matchingDebriefs[0].id : null,
+  };
+}
+
+function quoteSources(
+  debriefs: ReminderDebrief[],
+  anythingElse: string | null,
+): string[] {
+  return [...debriefs.flatMap(noteFields), anythingElse].filter(
+    (source): source is string => typeof source === "string",
+  );
+}
+
+function hasPassingQuote(
+  raw: unknown,
+  debriefs: ReminderDebrief[],
+  anythingElse: string | null,
+): boolean {
+  if (typeof raw !== "object" || raw === null) {
+    return false;
+  }
+
+  const quote = text(
+    (raw as Record<string, unknown>).reason_quote,
+    200,
+  );
+
+  if (!quote) {
+    return false;
+  }
+
+  return quoteSources(debriefs, anythingElse).some((source) =>
+    containsQuote(source, quote),
+  );
+}
+
+export type ReminderValidationResult = {
+  reminders: ValidatedReminder[];
+  returned: number;
+  quotePassed: number;
+};
+
+export function validateReminders(
+  raw: unknown,
+  debriefs: ReminderDebrief[],
+  anythingElse: string | null,
+): ReminderValidationResult {
+  const list =
+    Array.isArray(raw)
+      ? raw
+      : typeof raw === "object" &&
+          raw !== null &&
+          Array.isArray((raw as Record<string, unknown>).reminders)
+        ? ((raw as Record<string, unknown>).reminders as unknown[])
+        : [];
+
+  let quotePassed = 0;
+
+  for (const item of list) {
+    if (hasPassingQuote(item, debriefs, anythingElse)) {
+      quotePassed += 1;
+    }
+  }
+
+  const reminders: ValidatedReminder[] = [];
+
+  for (const item of list) {
+    const reminder = readReminder(item, debriefs, anythingElse);
+    if (reminder) {
+      reminders.push(reminder);
+    }
+    if (reminders.length === MAX_REMINDERS) {
+      break;
+    }
+  }
+
+  return { reminders, returned: list.length, quotePassed };
+}
