@@ -1,6 +1,7 @@
 import { isServiceCategory } from "./categories";
 import { hasBannedContent } from "./content-guard";
 import { monthLabel } from "./month-label";
+import { isMeaningfulNote } from "./notes";
 
 // The AI plan shows at most 3 suggestions. Reminders the customer sets
 // themselves are not part of that limit and only have a sanity cap.
@@ -61,8 +62,10 @@ function containsQuote(source: string | null, quote: string): boolean {
   return normalize(source).includes(normalize(quote));
 }
 
-function noteFields(debrief: ReminderDebrief): (string | null)[] {
-  return [debrief.proPointedOut, debrief.leftUndone, debrief.noticed];
+function noteFields(debrief: ReminderDebrief): string[] {
+  return [debrief.proPointedOut, debrief.leftUndone, debrief.noticed].filter(
+    (source): source is string => isMeaningfulNote(source),
+  );
 }
 
 // The category and month the customer chose, in a form the AI can quote when
@@ -192,10 +195,7 @@ type QuoteSource = { text: string; debriefId: string };
 // month the customer chose. Notes, when present, remain the only source.
 function quoteSources(debriefs: ReminderDebrief[]): QuoteSource[] {
   return debriefs.flatMap((debrief) => {
-    const notes = noteFields(debrief).filter(
-      (source): source is string =>
-        typeof source === "string" && source.trim().length > 0,
-    );
+    const notes = noteFields(debrief);
 
     return notes.length > 0
       ? notes.map((text) => ({ text, debriefId: debrief.id }))
