@@ -23,12 +23,6 @@ function NoJob() {
         >
           Rate a job
         </Link>
-        <Link
-          href="/home"
-          className="flex h-12 items-center justify-center rounded-full border border-zinc-300 px-6 text-base font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          Go to My plan
-        </Link>
       </div>
     </div>
   );

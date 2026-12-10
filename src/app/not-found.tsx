@@ -16,12 +16,6 @@ export default function NotFound() {
         </p>
         <div className="mt-6 flex flex-col gap-3">
           <Link
-            href="/home"
-            className="flex h-11 items-center justify-center rounded-full bg-foreground px-6 text-sm font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
-          >
-            Go to My plan
-          </Link>
-          <Link
             href="/"
             className="text-sm text-zinc-500 underline hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
           >

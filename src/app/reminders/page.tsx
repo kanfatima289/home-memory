@@ -1,5 +1,4 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
-import Link from "next/link";
 import { Suspense } from "react";
 import { db } from "@/db";
 import { feedback, suggestions } from "@/db/schema";
@@ -16,16 +15,10 @@ function EmptyReminders() {
     <div className="mt-8 flex flex-col items-center text-center">
       <p className="text-zinc-700 dark:text-zinc-300">No reminders yet.</p>
       <p className="mt-2 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-        Choose Save as reminder on any plan item, use
-        Something&apos;s wrong? to set a reminder, or use Remind me to book on
-        your to-do list, to keep it here.
+        Choose Save as reminder on any plan item, use the
+        Something went wrong? page to set a reminder, or use Remind me to book
+        on your to-do list, to keep it here.
       </p>
-      <Link
-        href="/home"
-        className="mt-4 text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
-      >
-        See your 90-day plan
-      </Link>
     </div>
   );
 }
@@ -164,20 +157,6 @@ export default function RemindersPage() {
   return (
     <main className="flex flex-1 flex-col items-center bg-zinc-50 px-6 py-16 dark:bg-black">
       <div className="w-full max-w-2xl">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/home"
-            className="text-sm text-zinc-500 hover:underline dark:text-zinc-400"
-          >
-            ← Your plan
-          </Link>
-          <Link
-            href="/wrong"
-            className="text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
-          >
-            Something&apos;s wrong?
-          </Link>
-        </div>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight text-black dark:text-zinc-50">
           My reminders
         </h1>

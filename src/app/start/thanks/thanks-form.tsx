@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState } from "react";
 import { PrivacyNotice } from "@/components/privacy-notice";
 import {
@@ -11,26 +10,12 @@ import { saveLowRatingFeedback, type LowRatingState } from "./actions";
 
 const initialState: LowRatingState = { error: null, saved: false };
 
-const PRIMARY_BUTTON =
-  "flex h-12 items-center justify-center rounded-full bg-foreground px-6 text-base font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]";
-
-const SECONDARY_BUTTON =
-  "flex h-12 items-center justify-center rounded-full border border-zinc-300 px-6 text-base font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800";
-
 function Confirmation() {
   return (
     <div className="mt-6">
       <p className="text-base text-zinc-800 dark:text-zinc-200">
         Thanks, this has been noted.
       </p>
-      <div className="mt-6 flex flex-col gap-3">
-        <Link href="/start" className={PRIMARY_BUTTON}>
-          Rate another job
-        </Link>
-        <Link href="/home" className={SECONDARY_BUTTON}>
-          Go to My plan
-        </Link>
-      </div>
     </div>
   );
 }

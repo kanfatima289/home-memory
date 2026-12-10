@@ -1,5 +1,4 @@
 import { and, count, eq, isNotNull } from "drizzle-orm";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { db } from "@/db";
@@ -15,18 +14,6 @@ function Landing() {
       <p className="mt-4 text-lg text-zinc-600 dark:text-zinc-400">
         Remember what your home needs next
       </p>
-      <Link
-        href="/start"
-        className="mt-8 flex h-12 items-center rounded-full bg-foreground px-8 text-base font-medium text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc]"
-      >
-        Start
-      </Link>
-      <Link
-        href="/wrong"
-        className="mt-4 text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
-      >
-        Something&apos;s wrong? Describe it →
-      </Link>
       <p className="mt-10 max-w-xs text-center text-xs text-zinc-500 dark:text-zinc-400">
         On your phone, open the browser menu and choose &ldquo;Add to Home
         Screen&rdquo;.

@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 export const metadata = {
   title: "How Home Memory uses AI | Home Memory",
   description:
@@ -29,12 +27,6 @@ export default function HowItWorksPage() {
   return (
     <main className="flex flex-1 flex-col items-center bg-zinc-50 px-6 py-16 dark:bg-black">
       <div className="w-full max-w-2xl">
-        <Link
-          href="/home"
-          className="text-sm text-zinc-500 hover:underline dark:text-zinc-400"
-        >
-          ← Home Memory
-        </Link>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight text-black dark:text-zinc-50">
           How Home Memory uses AI
         </h1>

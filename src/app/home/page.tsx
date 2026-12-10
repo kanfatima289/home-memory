@@ -139,12 +139,6 @@ async function HomeContent({
               >
                 Rate a job
               </Link>
-              <Link
-                href="/wrong"
-                className="text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
-              >
-                Something&apos;s wrong? Describe it →
-              </Link>
             </div>
           </div>
         ) : reminders.length === 0 ? (
@@ -254,15 +248,6 @@ async function HomeContent({
             </ul>
           </>
         ) : null}
-      </section>
-
-      <section className="w-full max-w-2xl pb-2">
-        <Link
-          href="/start"
-          className="inline-flex h-10 items-center rounded-full border border-zinc-300 px-5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          Add another job
-        </Link>
       </section>
     </>
   );

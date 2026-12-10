@@ -1,6 +1,6 @@
 // Where a reminder came from. These are labels, not questions, so none of them
 // ends with a question mark even though the problem page is called
-// "Something's wrong?".
+// "Something went wrong?".
 const SOURCE_LABELS: Record<string, string> = {
   plan: "From your plan",
   wrong: "From a problem you described",
