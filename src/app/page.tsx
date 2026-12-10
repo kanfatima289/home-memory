@@ -27,10 +27,6 @@ function Landing() {
       >
         Something&apos;s wrong? Describe it →
       </Link>
-      <p className="mt-10 max-w-xs text-center text-xs text-zinc-500 dark:text-zinc-400">
-        On your phone, open the browser menu and choose &ldquo;Add to Home
-        Screen&rdquo;.
-      </p>
     </main>
   );
 }

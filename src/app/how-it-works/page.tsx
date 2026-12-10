@@ -68,6 +68,13 @@ export default function HowItWorksPage() {
               <li>It never guarantees a date.</li>
             </ul>
           </Section>
+
+          <Section title="Keep this handy">
+            <p>
+              On your phone, open the browser menu and choose &ldquo;Add to Home
+              Screen&rdquo;.
+            </p>
+          </Section>
         </div>
 
         <p className="mt-8 text-xs text-zinc-500 dark:text-zinc-400">

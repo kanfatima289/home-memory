@@ -9,7 +9,7 @@ const PANEL_START =
 const PANEL_ENDINGS = {
   // Only a plan reminder's reason is a quote from the customer's notes.
   plan: "We checked that the reason quotes your own words.",
-  // Something went wrong? and to-do cards reuse the customer's own text.
+  // Something's wrong? and to-do cards reuse the customer's own text.
   typed: "We used only what you typed.",
 } as const;
 

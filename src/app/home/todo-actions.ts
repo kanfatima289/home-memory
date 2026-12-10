@@ -12,6 +12,10 @@ import {
 import { ensureSessionId } from "@/lib/session";
 import { recordAiRun } from "@/lib/ai-runs";
 import {
+  PERSONAL_DATA_MESSAGE,
+  hasPersonalData,
+} from "@/lib/personal-data";
+import {
   CUSTOM_REMINDER_LIMIT_MESSAGE,
   GUIDANCE_NOTE,
   MAX_CUSTOM_REMINDERS,
@@ -78,6 +82,10 @@ export async function addTodoItem(
       error: `Please keep it under ${MAX_TODO_TEXT_LENGTH} characters.`,
       addedId: null,
     };
+  }
+
+  if (hasPersonalData(text)) {
+    return { error: PERSONAL_DATA_MESSAGE, addedId: null };
   }
 
   try {

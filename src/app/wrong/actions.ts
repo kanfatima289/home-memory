@@ -12,6 +12,10 @@ import {
 import { ensureSessionId, getSessionId } from "@/lib/session";
 import { recordAiRun } from "@/lib/ai-runs";
 import {
+  PERSONAL_DATA_MESSAGE,
+  hasPersonalData,
+} from "@/lib/personal-data";
+import {
   DAILY_PROBLEM_LIMIT,
   MAX_DESCRIPTION_LENGTH,
   analyzeProblem,
@@ -85,6 +89,10 @@ export async function analyzeProblemAction(
     return errorState(
       `Please keep your description under ${MAX_DESCRIPTION_LENGTH} characters.`,
     );
+  }
+
+  if (hasPersonalData(trimmed)) {
+    return errorState(PERSONAL_DATA_MESSAGE);
   }
 
   const sessionId = await ensureSessionId();

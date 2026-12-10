@@ -8,7 +8,7 @@ These rules apply to every future task in this project. Read them before changin
 
 1. **CAPTURE** — a 60-second Job Debrief where the customer types what the professional pointed out, what was left undone and what they noticed.
 2. **PROMPT** — a 90-Day Window Plan of at most 3 suggested reminders, each with a Ready Brief (what a proper job of that type usually includes and what to ask for).
-3. **CATCH** — a "Something's wrong" box where the customer describes a problem in their own words and the AI names the category, what to check and what a proper fix usually includes.
+3. **CATCH** — a "Something's wrong?" box where the customer describes a problem in their own words and the AI names the category, what to check and what a proper fix usually includes.
 4. **LEARN** — a one-tap follow-up page asking what happened (booked through Urban Company, went to a local provider, did it myself, did not need it).
 
 ## Hard rules
@@ -20,10 +20,10 @@ These rules apply to every future task in this project. Read them before changin
 - Due dates are general public guidance only (typical intervals). Label every due date "General guidance, not a booking or a promise" and give each a confidence of High, Medium or Low. When unsure, say "ask your pro".
 - Every suggestion must quote the customer's own words as its reason. The quote must be checked in code to appear in what the customer typed; discard any suggestion that fails.
 - Only AI plan suggestions due within the next 90 days are shown as reminders. A longer-cycle need is shown as an earlier pre-check inside the window, or left out.
-- The AI plan shows at most 3 suggested reminders at a time. This limit does not apply to reminders the customer chooses to set themselves (from Something's wrong or the to-do list), which are limited only by a sanity cap of 20 saved reminders per session, with the message 'You have a lot of reminders saved. Remove one from My reminders, then try again.'
+- The AI plan shows at most 3 suggested reminders at a time. This limit does not apply to reminders the customer chooses to set themselves (from Something's wrong? or the to-do list), which are limited only by a sanity cap of 20 saved reminders per session, with the message 'You have a lot of reminders saved. Remove one from My reminders, then try again.'
 - The customer can snooze or mark any reminder as "Not needed".
 - Calendar buttons ("Google Calendar", "Outlook", "Apple or other (download file)") are only prefilled links or a downloaded file the customer saves themselves. Never ask for calendar permissions or sign-ins, and never store anything about the customer's calendar.
-- Every AI-generated item (plan reminders, Something's wrong answers, to-do cards) shows a small "AI" badge that opens a "How this was made" panel. Plan reminders end it with "We checked that the reason quotes your own words."; every other AI answer ends it with "We used only what you typed." The panel links to /how-it-works and names no company.
+- Every AI-generated item (plan reminders, Something's wrong? answers, to-do cards) shows a small "AI" badge that opens a "How this was made" panel. Plan reminders end it with "We checked that the reason quotes your own words."; every other AI answer ends it with "We used only what you typed." The panel links to /how-it-works and names no company.
 - A reminder card shows "Matches your words ✓" only when the quote check passed. A card whose quote check failed is never shown.
 - Every AI card and answer asks "Was this helpful?" with thumbs up and down, saved to feedback as kind "ai_helpful" and value "up" or "down". One vote per item, changeable, shared across pages.
 - While an AI call is running, show that flow's real step sequence. Never add a delay to make it visible.

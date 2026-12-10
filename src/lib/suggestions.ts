@@ -16,6 +16,7 @@ import { SERVICE_CATEGORIES } from "./categories";
 import {
   GUIDANCE_NOTE,
   MAX_REMINDERS,
+  selectionQuote,
   validateReminders,
   type ReminderDebrief,
 } from "./suggestion-validation";
@@ -66,7 +67,8 @@ Follow these rules exactly:
 - Return at most 3 reminders, each due within the next 90 days (due_in_days from 0 to 90).
 - Use only typical public guidance intervals. If a need is realistically due after 90 days, convert it to an earlier pre-check inside the 90-day window or leave it out.
 - Include at least one reminder in a DIFFERENT category from the services entered, but only when something the customer typed gives a real reason. Never invent a reason.
-- reason_quote must be a short exact quote copied word for word from the customer's own typed notes. Never paraphrase, fix spelling, or combine separate notes.
+- reason_quote must be at least 12 characters and at least 2 words, and a short exact quote copied word for word from the customer's own typed notes. Never paraphrase, fix spelling, or combine separate notes.
+- If a service has no typed notes, reason_quote must be exactly that service's selection_quote (its category and month), copied exactly. Never invent a reason.
 - ready_brief must be an array of 3 to 5 short lines: what a proper job of this kind usually includes, what to ask for, and what the customer noted last time.
 - confidence must be exactly "High", "Medium" or "Low". When unsure of a due date, use "Low" and mention "ask your pro" inside the ready brief.
 - guidance_note must be exactly: "${GUIDANCE_NOTE}"
@@ -94,6 +96,7 @@ function buildPrompt(
   const services = debriefRows.map((debrief) => ({
     category: debrief.category,
     done_month: debrief.doneMonth,
+    selection_quote: selectionQuote(debrief),
     pro_pointed_out: debrief.proPointedOut,
     left_undone: debrief.leftUndone,
     noticed: debrief.noticed,

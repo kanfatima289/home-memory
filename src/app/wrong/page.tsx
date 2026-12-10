@@ -4,7 +4,7 @@ import { getSiteUrl } from "@/lib/site-url";
 import { ProblemForm } from "./problem-form";
 
 export const metadata = {
-  title: "Something went wrong? | Home Memory",
+  title: "Something's wrong? | Home Memory",
 };
 
 // getSiteUrl() reads request headers when no site URL is configured, so it
@@ -26,7 +26,7 @@ export default function WrongPage() {
           ← Home Memory
         </Link>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight text-black dark:text-zinc-50">
-          Something went wrong?
+          Something&apos;s wrong?
         </h1>
         <p className="mt-2 text-zinc-600 dark:text-zinc-400">
           Tell us what&apos;s happening. We&apos;ll suggest what you can safely

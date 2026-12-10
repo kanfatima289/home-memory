@@ -1,5 +1,6 @@
 import { isServiceCategory } from "./categories";
 import { hasBannedContent } from "./content-guard";
+import { monthLabel } from "./month-label";
 
 // The AI plan shows at most 3 suggestions. Reminders the customer sets
 // themselves are not part of that limit and only have a sanity cap.
@@ -62,6 +63,20 @@ function containsQuote(source: string | null, quote: string): boolean {
 
 function noteFields(debrief: ReminderDebrief): (string | null)[] {
   return [debrief.proPointedOut, debrief.leftUndone, debrief.noticed];
+}
+
+// The category and month the customer chose, in a form the AI can quote when
+// they left all three note boxes empty.
+export function selectionQuote(debrief: ReminderDebrief): string {
+  return `${debrief.category}, ${monthLabel(debrief.doneMonth)}`;
+}
+
+// A quote must be long enough to be a real quote: 12+ characters and 2+ words.
+export function isUsableQuote(quote: string): boolean {
+  const normalized = normalize(quote);
+  const words = normalized.split(" ").filter(Boolean);
+
+  return normalized.length >= 12 && words.length >= 2;
 }
 
 function readReadyBrief(value: unknown): string | null {
@@ -142,16 +157,20 @@ function readReminder(
     return null;
   }
 
-  const quoteSources = debriefs
-    .flatMap(noteFields)
-    .filter((source): source is string => typeof source === "string");
-
-  if (!quoteSources.some((source) => containsQuote(source, reasonQuote))) {
+  if (!isUsableQuote(reasonQuote)) {
     return null;
   }
 
-  const matchingDebriefs = debriefs.filter((debrief) =>
-    noteFields(debrief).some((source) => containsQuote(source, reasonQuote)),
+  const sources = quoteSources(debriefs);
+
+  if (!sources.some((source) => containsQuote(source.text, reasonQuote))) {
+    return null;
+  }
+
+  const matchingDebriefIds = new Set(
+    sources
+      .filter((source) => containsQuote(source.text, reasonQuote))
+      .map((source) => source.debriefId),
   );
 
   return {
@@ -162,14 +181,26 @@ function readReminder(
     confidence,
     reasonQuote,
     readyBrief,
-    debriefId: matchingDebriefs.length === 1 ? matchingDebriefs[0].id : null,
+    debriefId:
+      matchingDebriefIds.size === 1 ? [...matchingDebriefIds][0] : null,
   };
 }
 
-function quoteSources(debriefs: ReminderDebrief[]): string[] {
-  return debriefs
-    .flatMap(noteFields)
-    .filter((source): source is string => typeof source === "string");
+type QuoteSource = { text: string; debriefId: string };
+
+// A debrief with no notes still has something real to quote: the category and
+// month the customer chose. Notes, when present, remain the only source.
+function quoteSources(debriefs: ReminderDebrief[]): QuoteSource[] {
+  return debriefs.flatMap((debrief) => {
+    const notes = noteFields(debrief).filter(
+      (source): source is string =>
+        typeof source === "string" && source.trim().length > 0,
+    );
+
+    return notes.length > 0
+      ? notes.map((text) => ({ text, debriefId: debrief.id }))
+      : [{ text: selectionQuote(debrief), debriefId: debrief.id }];
+  });
 }
 
 function hasPassingQuote(
@@ -185,11 +216,13 @@ function hasPassingQuote(
     200,
   );
 
-  if (!quote) {
+  if (!quote || !isUsableQuote(quote)) {
     return false;
   }
 
-  return quoteSources(debriefs).some((source) => containsQuote(source, quote));
+  return quoteSources(debriefs).some((source) =>
+    containsQuote(source.text, quote),
+  );
 }
 
 export type ReminderValidationResult = {

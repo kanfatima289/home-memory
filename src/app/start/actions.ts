@@ -5,6 +5,10 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { debriefs, sessions } from "@/db/schema";
 import { isServiceCategory } from "@/lib/categories";
+import {
+  PERSONAL_DATA_MESSAGE,
+  hasPersonalData,
+} from "@/lib/personal-data";
 import { ensureSessionId, getSessionId } from "@/lib/session";
 import {
   generateSuggestionsForSession,
@@ -132,6 +136,10 @@ export async function saveDebrief(
     )
   ) {
     return { error: `Please keep each answer under ${MAX_TEXT_LENGTH} characters.` };
+  }
+
+  if ([proPointedOut, leftUndone, noticed].some(hasPersonalData)) {
+    return { error: PERSONAL_DATA_MESSAGE };
   }
 
   try {

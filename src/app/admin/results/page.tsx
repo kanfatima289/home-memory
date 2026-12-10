@@ -172,7 +172,7 @@ function Dashboard({ stats }: { stats: AdminStats }) {
             percentText={`${percent(stats.returnedLaterSessions, stats.totalSessions)} of all sessions`}
           />
           <MetricRow
-            label="Used Something went wrong?"
+            label="Used Something's wrong?"
             count={stats.wrongSessions}
             percentText={`${percent(stats.wrongSessions, stats.totalSessions)} of all sessions`}
           />
@@ -180,7 +180,7 @@ function Dashboard({ stats }: { stats: AdminStats }) {
 
         <Section
           title="Reminders"
-          description="At most three suggested reminders per plan. Reminders the customer set themselves are counted in the Something went wrong? card."
+          description="At most three suggested reminders per plan. Reminders the customer set themselves are counted in the Something's wrong? card."
         >
           <MetricRow
             label="Shown"
@@ -325,12 +325,12 @@ function Dashboard({ stats }: { stats: AdminStats }) {
       </Section>
 
       <Section
-        title="Something went wrong? reminders"
-        description="Reminders the customer set from Something went wrong?, split by the time option they chose. A follow-up answer means they later answered the one-tap follow-up."
+        title="Something's wrong? reminders"
+        description="Reminders the customer set from Something's wrong?, split by the time option they chose. A follow-up answer means they later answered the one-tap follow-up."
       >
         {stats.wrongRemindersTotal === 0 ? (
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            No Something went wrong? reminders yet.
+            No Something&apos;s wrong? reminders yet.
           </p>
         ) : (
           <div>
@@ -532,7 +532,7 @@ function Dashboard({ stats }: { stats: AdminStats }) {
       </Section>
 
       <Section
-        title="Latest 20 Something went wrong? entries"
+        title="Latest 20 Something's wrong? entries"
         description="Newest first."
       >
         {stats.latestProblems.length === 0 ? (

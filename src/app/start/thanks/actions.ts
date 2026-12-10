@@ -7,6 +7,10 @@ import {
   MAX_LOW_RATING_NOTE_LENGTH,
   isLowRatingReason,
 } from "@/lib/low-rating";
+import {
+  PERSONAL_DATA_MESSAGE,
+  hasPersonalData,
+} from "@/lib/personal-data";
 import { getSessionId } from "@/lib/session";
 
 export type LowRatingState = {
@@ -56,6 +60,10 @@ export async function saveLowRatingFeedback(
       error: `Please keep your note under ${MAX_LOW_RATING_NOTE_LENGTH} characters.`,
       saved: false,
     };
+  }
+
+  if (hasPersonalData(note)) {
+    return { error: PERSONAL_DATA_MESSAGE, saved: false };
   }
 
   try {

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { PrivacyNotice } from "@/components/privacy-notice";
 import { AiProgress, PLAN_PROGRESS_STEPS } from "@/components/ai-progress";
+import { monthLabel } from "@/lib/month-label";
 import { saveDebrief, type DebriefState } from "../actions";
 
 const MAX_TEXT_LENGTH = 1000;
@@ -14,20 +15,6 @@ export type RatedJob = {
   doneMonth: string;
   rating: number | null;
 };
-
-function monthLabel(value: string): string {
-  const [year, month] = value.split("-").map(Number);
-
-  if (!year || !month) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("en-GB", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, 1)));
-}
 
 export function DebriefForm({ job }: { job: RatedJob }) {
   const [state, formAction, pending] = useActionState(
@@ -74,6 +61,9 @@ export function DebriefForm({ job }: { job: RatedJob }) {
         </legend>
         <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
           All three are optional.
+        </p>
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          Even one short note makes your reminders more specific.
         </p>
 
         <div className="mt-4 flex flex-col gap-5">

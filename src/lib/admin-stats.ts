@@ -14,6 +14,7 @@ import {
   visits,
 } from "@/db/schema";
 import type { FollowupOutcome } from "@/lib/followup";
+import { hasPersonalData } from "@/lib/personal-data";
 import { getSessionLabels } from "@/lib/session-labels";
 
 export type AdminStats = {
@@ -321,7 +322,12 @@ export async function getAdminStats(): Promise<AdminStats> {
     todoItemsDone: todoItemsDoneRows[0]?.total ?? 0,
     todoItemsUnsupported: todoItemsUnsupportedRows[0]?.total ?? 0,
     followups: followupRows,
-    latestReminders: latestReminderRows,
-    latestProblems: latestProblemRows,
+    latestReminders: latestReminderRows.filter(
+      (row) =>
+        !hasPersonalData(row.title) && !hasPersonalData(row.reasonQuote),
+    ),
+    latestProblems: latestProblemRows.filter(
+      (row) => !hasPersonalData(row.description),
+    ),
   };
 }
