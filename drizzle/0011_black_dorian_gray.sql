@@ -1,0 +1,1 @@
+ALTER TABLE "suggestions" ADD COLUMN "due_at" timestamp with time zone;

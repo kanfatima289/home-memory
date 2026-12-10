@@ -11,6 +11,7 @@ import {
   type CalendarEvent,
   type FollowupCheckpoint,
 } from "@/lib/ics";
+import { sourceLabel } from "@/lib/reminder-source";
 import { removeSavedReminder, recordCalendarDownload, type RemoveReminderState } from "./actions";
 
 export type ReminderItemData = {
@@ -25,6 +26,8 @@ export type ReminderItemData = {
   createdAtIso: string;
   savedAtIso: string;
   dueInDays: number;
+  dueAtIso: string | null;
+  source: string;
 };
 
 const FOLLOWUP_CHECKPOINTS: FollowupCheckpoint[] = [30, 60, 90];
@@ -33,6 +36,17 @@ const initialRemoveState: RemoveReminderState = { error: null };
 
 function withFollowupLine(readyBrief: string, line: string): string {
   return `${readyBrief}\n\n${line}`;
+}
+
+function formatExact(date: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
 }
 
 function siteUrlFromEnv(): string {
@@ -52,9 +66,17 @@ export function ReminderItem({ reminder }: { reminder: ReminderItemData }) {
     initialRemoveState,
   );
 
-  const dueDate = addDays(new Date(reminder.createdAtIso), reminder.dueInDays);
+  // Customer-set reminders store the exact time they chose. Plan reminders
+  // only have a relative due day, as before.
+  const dueDate = reminder.dueAtIso
+    ? new Date(reminder.dueAtIso)
+    : addDays(new Date(reminder.createdAtIso), reminder.dueInDays);
   const savedAt = new Date(reminder.savedAtIso);
   const checkboxId = `followups-${reminder.id}`;
+  const calendarTitle =
+    reminder.source === "wrong" || reminder.source === "todo"
+      ? `Book a ${reminder.category} service`
+      : reminder.title;
 
   function downloadCalendar() {
     void recordCalendarDownload({
@@ -63,17 +85,26 @@ export function ReminderItem({ reminder }: { reminder: ReminderItemData }) {
     });
 
     const siteUrl = siteUrlFromEnv();
+    const dueDescription = withFollowupLine(
+      reminder.readyBrief,
+      followupLine(siteUrl, reminder.id, 30),
+    );
 
     const events: CalendarEvent[] = [
-      {
-        uid: `${reminder.id}-due@home-memory`,
-        date: dueDate,
-        title: reminder.title,
-        description: withFollowupLine(
-          reminder.readyBrief,
-          followupLine(siteUrl, reminder.id, 30),
-        ),
-      },
+      reminder.dueAtIso
+        ? {
+            uid: `${reminder.id}-due@home-memory`,
+            start: dueDate,
+            end: new Date(dueDate.getTime() + 60 * 60 * 1000),
+            title: calendarTitle,
+            description: dueDescription,
+          }
+        : {
+            uid: `${reminder.id}-due@home-memory`,
+            date: dueDate,
+            title: calendarTitle,
+            description: dueDescription,
+          },
     ];
 
     if (withFollowups) {
@@ -112,9 +143,18 @@ export function ReminderItem({ reminder }: { reminder: ReminderItemData }) {
           <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
             {reminder.confidence} confidence
           </span>
+          {sourceLabel(reminder.source) ? (
+            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+              {sourceLabel(reminder.source)}
+            </span>
+          ) : null}
         </div>
         <span className="text-xs text-zinc-600 dark:text-zinc-400">
-          Due {formatHumanDate(dueDate)} ({reminder.dueText})
+          {reminder.dueAtIso
+            ? reminder.source === "todo"
+              ? `Due ${formatExact(dueDate)}`
+              : `Due ${reminder.dueText}`
+            : `Due ${formatHumanDate(dueDate)} (${reminder.dueText})`}
         </span>
       </div>
 

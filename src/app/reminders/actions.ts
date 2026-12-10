@@ -66,9 +66,33 @@ export async function removeSavedReminder(
   }
 
   try {
+    const [existing] = await db
+      .select({ source: suggestions.source })
+      .from(suggestions)
+      .where(
+        and(
+          eq(suggestions.id, suggestionId),
+          eq(suggestions.sessionId, sessionId),
+        ),
+      )
+      .limit(1);
+
+    // Plan reminders go back to "shown" so the plan can replace them. A
+    // to-do reminder goes back to the to-do list, without its reminder time.
+    // Any other customer reminder is marked not needed, so it disappears from
+    // My Home and My reminders instead of lingering as an orphan.
+    const backToShown =
+      existing?.source === "plan" || existing?.source === "todo";
+
     await db
       .update(suggestions)
-      .set({ status: "shown", snoozedUntil: null })
+      .set({
+        status: backToShown ? "shown" : "not_needed",
+        snoozedUntil: null,
+        ...(existing?.source === "todo"
+          ? { dueAt: null, reminderChoice: null }
+          : {}),
+      })
       .where(
         and(
           eq(suggestions.id, suggestionId),

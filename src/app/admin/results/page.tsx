@@ -20,6 +20,14 @@ const STATUS_LABELS: Record<string, string> = {
   saved: "Saved",
   snoozed: "Snoozed",
   not_needed: "Not needed",
+  done: "Done",
+};
+
+const WRONG_WHEN_LABELS: Record<string, string> = {
+  evening: "This evening",
+  tomorrow: "Tomorrow morning",
+  weekend: "This weekend",
+  date: "Pick a date",
 };
 
 function percent(part: number, whole: number): string {
@@ -157,7 +165,7 @@ function Dashboard({ stats }: { stats: AdminStats }) {
 
         <Section
           title="Reminders"
-          description="At most three reminders per plan."
+          description="At most three suggested reminders per plan. Reminders the customer set themselves are counted in the Something's wrong card."
         >
           <MetricRow
             label="Shown"
@@ -246,6 +254,78 @@ function Dashboard({ stats }: { stats: AdminStats }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </Section>
+
+      <Section
+        title="Something's wrong reminders"
+        description="Reminders the customer set from Something's wrong, split by the time option they chose. A follow-up answer means they later answered the one-tap follow-up."
+      >
+        {stats.wrongRemindersTotal === 0 ? (
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            No Something&apos;s wrong reminders yet.
+          </p>
+        ) : (
+          <div>
+            {Object.entries(WRONG_WHEN_LABELS).map(([value, label]) => {
+              const count =
+                stats.wrongReminderChoices.find((row) => row.choice === value)
+                  ?.total ?? 0;
+
+              return (
+                <MetricRow
+                  key={value}
+                  label={label}
+                  count={count}
+                  percentText={`${percent(count, stats.wrongRemindersTotal)} of scheduled`}
+                />
+              );
+            })}
+            <MetricRow
+              label="Total scheduled"
+              count={stats.wrongRemindersTotal}
+              percentText=""
+            />
+            <MetricRow
+              label="Had a follow-up answer"
+              count={stats.wrongRemindersWithFollowup}
+              percentText={`${percent(stats.wrongRemindersWithFollowup, stats.wrongRemindersTotal)} of scheduled`}
+            />
+          </div>
+        )}
+      </Section>
+
+      <Section
+        title="Home to-do list"
+        description="Items the customer added to the to-do list on My Home. Outside the 8 categories means we kept their text but could not suggest a service."
+      >
+        {stats.todoItemsAdded === 0 ? (
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+            No to-do items yet.
+          </p>
+        ) : (
+          <div>
+            <MetricRow
+              label="Items added"
+              count={stats.todoItemsAdded}
+              percentText="100% of added"
+            />
+            <MetricRow
+              label="Got a reminder"
+              count={stats.todoItemsWithReminder}
+              percentText={`${percent(stats.todoItemsWithReminder, stats.todoItemsAdded)} of added`}
+            />
+            <MetricRow
+              label="Marked done"
+              count={stats.todoItemsDone}
+              percentText={`${percent(stats.todoItemsDone, stats.todoItemsAdded)} of added`}
+            />
+            <MetricRow
+              label="Outside the 8 categories"
+              count={stats.todoItemsUnsupported}
+              percentText={`${percent(stats.todoItemsUnsupported, stats.todoItemsAdded)} of added`}
+            />
           </div>
         )}
       </Section>

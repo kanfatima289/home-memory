@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -16,7 +16,8 @@ function EmptyReminders() {
     <div className="mt-8 flex flex-col items-center text-center">
       <p className="max-w-md text-zinc-700 dark:text-zinc-300">
         You haven&apos;t saved any reminders yet. Choose Save as reminder on any
-        plan item to keep it here.
+        plan item, set a reminder from Something&apos;s wrong, or use Remind me
+        to book on your to-do list, to keep it here.
       </p>
       <Link
         href="/home"
@@ -42,11 +43,9 @@ async function RemindersContent() {
       and(
         eq(suggestions.sessionId, sessionId),
         eq(suggestions.status, "saved"),
-        lte(suggestions.dueInDays, 90),
       ),
     )
-    .orderBy(asc(suggestions.dueInDays))
-    .limit(3);
+    .orderBy(asc(suggestions.dueInDays), asc(suggestions.createdAt));
 
   if (saved.length === 0) {
     return <EmptyReminders />;
@@ -77,32 +76,58 @@ async function RemindersContent() {
     }
   }
 
-  return (
-    <ul className="mt-8 flex w-full max-w-2xl flex-col gap-4">
-      {saved.map((reminder) => {
-        const createdAt = reminder.createdAt;
-        const savedAt = savedAtById.get(reminder.id) ?? createdAt;
+  const groups = [
+    {
+      title: "From your plan",
+      reminders: saved.filter((reminder) => reminder.source === "plan"),
+    },
+    {
+      title: "From Something's wrong",
+      reminders: saved.filter((reminder) => reminder.source === "wrong"),
+    },
+    {
+      title: "From your to-do list",
+      reminders: saved.filter((reminder) => reminder.source === "todo"),
+    },
+  ].filter((group) => group.reminders.length > 0);
 
-        return (
-          <ReminderItem
-            key={reminder.id}
-            reminder={{
-              id: reminder.id,
-              category: reminder.category,
-              title: reminder.title,
-              dueText: reminder.dueText,
-              confidence: reminder.confidence,
-              reasonQuote: reminder.reasonQuote,
-              readyBrief: reminder.readyBrief,
-              guidanceNote: reminder.guidanceNote,
-              createdAtIso: createdAt.toISOString(),
-              savedAtIso: savedAt.toISOString(),
-              dueInDays: reminder.dueInDays,
-            }}
-          />
-        );
-      })}
-    </ul>
+  return (
+    <div className="mt-8 flex w-full max-w-2xl flex-col gap-6">
+      {groups.map((group) => (
+        <section key={group.title}>
+          <h2 className="text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
+            {group.title}
+          </h2>
+          <ul className="mt-3 flex flex-col gap-4">
+            {group.reminders.map((reminder) => {
+              const createdAt = reminder.createdAt;
+              const savedAt = savedAtById.get(reminder.id) ?? createdAt;
+
+              return (
+                <ReminderItem
+                  key={reminder.id}
+                  reminder={{
+                    id: reminder.id,
+                    category: reminder.category,
+                    title: reminder.title,
+                    dueText: reminder.dueText,
+                    confidence: reminder.confidence,
+                    reasonQuote: reminder.reasonQuote,
+                    readyBrief: reminder.readyBrief,
+                    guidanceNote: reminder.guidanceNote,
+                    createdAtIso: createdAt.toISOString(),
+                    savedAtIso: savedAt.toISOString(),
+                    dueInDays: reminder.dueInDays,
+                    dueAtIso: reminder.dueAt?.toISOString() ?? null,
+                    source: reminder.source,
+                  }}
+                />
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 

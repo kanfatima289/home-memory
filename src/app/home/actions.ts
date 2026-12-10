@@ -4,12 +4,10 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { feedback, sessions, suggestions } from "@/db/schema";
+import { feedback, suggestions } from "@/db/schema";
 import { isWouldActValue, snoozedUntilDate } from "@/lib/feedback";
 import { getSessionId } from "@/lib/session";
 import { generateSuggestionsForSession } from "@/lib/suggestions";
-
-const MAX_TEXT_LENGTH = 1000;
 
 async function requireSession(): Promise<string> {
   const sessionId = await getSessionId();
@@ -19,75 +17,6 @@ async function requireSession(): Promise<string> {
   }
 
   return sessionId;
-}
-
-export type NoteState = {
-  error: string | null;
-  saved: boolean;
-};
-
-export async function saveAnythingElse(
-  _previousState: NoteState,
-  formData: FormData,
-): Promise<NoteState> {
-  void _previousState;
-
-  const sessionId = await requireSession();
-  const raw = formData.get("anythingElse");
-
-  if (typeof raw !== "string") {
-    return { error: "We couldn't save your note just now. Please try again.", saved: false };
-  }
-
-  const note = raw.trim();
-
-  if (note.length > MAX_TEXT_LENGTH) {
-    return {
-      error: `Please keep your note under ${MAX_TEXT_LENGTH} characters.`,
-      saved: false,
-    };
-  }
-
-  let previous = "";
-
-  try {
-    const [session] = await db
-      .select({ anythingElse: sessions.anythingElse })
-      .from(sessions)
-      .where(eq(sessions.id, sessionId))
-      .limit(1);
-
-    previous = session?.anythingElse ?? "";
-  } catch {
-    return { error: "We couldn't save your note just now. Please try again.", saved: false };
-  }
-
-  if (note === previous) {
-    return { error: null, saved: true };
-  }
-
-  try {
-    await db
-      .update(sessions)
-      .set({ anythingElse: note || null })
-      .where(eq(sessions.id, sessionId));
-  } catch {
-    return { error: "We couldn't save your note just now. Please try again.", saved: false };
-  }
-
-  try {
-    await generateSuggestionsForSession(sessionId);
-  } catch {
-    revalidatePath("/home");
-    return {
-      error:
-        "Your note is saved, but we couldn't refresh your plan just now. Please try Refresh my plan.",
-      saved: true,
-    };
-  }
-
-  revalidatePath("/home");
-  return { error: null, saved: true };
 }
 
 export type RefreshState = {
@@ -124,7 +53,7 @@ export async function refreshPlan(
 }
 
 export type SuggestionActionState = {
-  status: "saved" | "snoozed" | "not_needed" | null;
+  status: "saved" | "snoozed" | "not_needed" | "done" | null;
   error: string | null;
 };
 
@@ -156,7 +85,10 @@ export async function updateSuggestionStatus(
   }
 
   let suggestion:
-    | { id: string; status: "shown" | "saved" | "snoozed" | "not_needed" }
+    | {
+        id: string;
+        status: "shown" | "saved" | "snoozed" | "not_needed" | "done";
+      }
     | undefined;
 
   try {

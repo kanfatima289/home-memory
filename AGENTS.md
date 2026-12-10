@@ -7,7 +7,7 @@ These rules apply to every future task in this project. Read them before changin
 "Home Memory 2.0" is a small web app for customers whose last home service went well but who did not book again. It has four parts:
 
 1. **CAPTURE** — a 60-second Job Debrief where the customer types what the professional pointed out, what was left undone and what they noticed.
-2. **PROMPT** — a 90-Day Window Plan of at most 3 reminders, each with a Ready Brief (what a proper job of that type usually includes and what to ask for).
+2. **PROMPT** — a 90-Day Window Plan of at most 3 suggested reminders, each with a Ready Brief (what a proper job of that type usually includes and what to ask for).
 3. **CATCH** — a "Something's wrong" box where the customer describes a problem in their own words and the AI names the category, what to check and what a proper fix usually includes.
 4. **LEARN** — a one-tap follow-up page asking what happened (booked through Urban Company, went to a local provider, did it myself, did not need it).
 
@@ -19,8 +19,9 @@ These rules apply to every future task in this project. Read them before changin
 - No prices, discounts, coupons or memberships anywhere, and no Urban Company logos or links.
 - Due dates are general public guidance only (typical intervals). Label every due date "General guidance, not a booking or a promise" and give each a confidence of High, Medium or Low. When unsure, say "ask your pro".
 - Every suggestion must quote the customer's own words as its reason. The quote must be checked in code to appear in what the customer typed; discard any suggestion that fails.
-- Only suggestions due within the next 90 days are shown as reminders. A longer-cycle need is shown as an earlier pre-check inside the window, or left out.
-- Maximum 3 reminders at a time, and the customer can snooze or mark any as "Not needed".
+- Only AI plan suggestions due within the next 90 days are shown as reminders. A longer-cycle need is shown as an earlier pre-check inside the window, or left out.
+- The AI plan shows at most 3 suggested reminders at a time. This limit does not apply to reminders the customer chooses to set themselves (from Something's wrong or the to-do list), which are limited only by a sanity cap of 20 saved reminders per session, with the message 'You have a lot of reminders saved. Remove one from My reminders, then try again.'
+- The customer can snooze or mark any reminder as "Not needed".
 - Secrets live only in `.env.local`, which must be in `.gitignore`. Never print or commit secrets.
 
 ## Tech

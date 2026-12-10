@@ -12,6 +12,7 @@ import {
   type WouldActState,
 } from "./actions";
 import { SubmitButton } from "@/components/submit-button";
+import { sourceLabel } from "@/lib/reminder-source";
 
 const initialStatusState: SuggestionActionState = { status: null, error: null };
 const initialAnswerState: WouldActState = { answered: false, error: null };
@@ -31,9 +32,10 @@ export type ReminderCardData = {
   reasonQuote: string;
   readyBrief: string;
   guidanceNote: string;
-  status: "shown" | "saved" | "snoozed" | "not_needed";
+  status: "shown" | "saved" | "snoozed" | "not_needed" | "done";
   snoozedUntil: string | null;
   answered: boolean;
+  source: string;
 };
 
 export function ReminderCard({ reminder }: { reminder: ReminderCardData }) {
@@ -56,9 +58,16 @@ export function ReminderCard({ reminder }: { reminder: ReminderCardData }) {
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
-          {reminder.category}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
+            {reminder.category}
+          </span>
+          {sourceLabel(reminder.source) ? (
+            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+              {sourceLabel(reminder.source)}
+            </span>
+          ) : null}
+        </div>
         <div className="flex items-center gap-2">
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
@@ -129,6 +138,7 @@ export function ReminderCard({ reminder }: { reminder: ReminderCardData }) {
               }`
             : null}
           {status === "not_needed" ? "Marked as not needed" : null}
+          {status === "done" ? "Marked as done" : null}
         </p>
       )}
 

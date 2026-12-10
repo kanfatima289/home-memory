@@ -1,9 +1,8 @@
 export type CalendarEvent = {
   uid: string;
-  date: Date;
   title: string;
   description: string;
-};
+} & ({ date: Date } | { start: Date; end: Date });
 
 export type FollowupCheckpoint = 30 | 60 | 90;
 
@@ -98,12 +97,21 @@ export function buildIcs(events: CalendarEvent[], now = new Date()): string {
   ];
 
   for (const event of events) {
+    lines.push("BEGIN:VEVENT", `UID:${event.uid}`, `DTSTAMP:${formatIcsTimestamp(now)}`);
+
+    if ("date" in event) {
+      lines.push(
+        `DTSTART;VALUE=DATE:${formatIcsDate(event.date)}`,
+        `DTEND;VALUE=DATE:${formatIcsDate(addDays(event.date, 1))}`,
+      );
+    } else {
+      lines.push(
+        `DTSTART:${formatIcsTimestamp(event.start)}`,
+        `DTEND:${formatIcsTimestamp(event.end)}`,
+      );
+    }
+
     lines.push(
-      "BEGIN:VEVENT",
-      `UID:${event.uid}`,
-      `DTSTAMP:${formatIcsTimestamp(now)}`,
-      `DTSTART;VALUE=DATE:${formatIcsDate(event.date)}`,
-      `DTEND;VALUE=DATE:${formatIcsDate(addDays(event.date, 1))}`,
       `SUMMARY:${escapeIcsText(event.title)}`,
       `DESCRIPTION:${escapeIcsText(event.description)}`,
       "END:VEVENT",

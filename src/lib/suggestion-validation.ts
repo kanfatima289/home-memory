@@ -1,7 +1,12 @@
 import { isServiceCategory } from "./categories";
 import { hasBannedContent } from "./content-guard";
 
+// The AI plan shows at most 3 suggestions. Reminders the customer sets
+// themselves are not part of that limit and only have a sanity cap.
 export const MAX_REMINDERS = 3;
+export const MAX_CUSTOM_REMINDERS = 20;
+export const CUSTOM_REMINDER_LIMIT_MESSAGE =
+  "You have a lot of reminders saved. Remove one from My reminders, then try again.";
 export const GUIDANCE_NOTE =
   "General guidance, not a booking or a promise. Ask your pro if you're unsure.";
 
@@ -87,7 +92,6 @@ function readConfidence(value: unknown): Confidence | null {
 function readReminder(
   raw: unknown,
   debriefs: ReminderDebrief[],
-  anythingElse: string | null,
 ): ValidatedReminder | null {
   if (typeof raw !== "object" || raw === null) {
     return null;
@@ -138,10 +142,9 @@ function readReminder(
     return null;
   }
 
-  const quoteSources = [
-    ...debriefs.flatMap(noteFields),
-    anythingElse,
-  ].filter((source): source is string => typeof source === "string");
+  const quoteSources = debriefs
+    .flatMap(noteFields)
+    .filter((source): source is string => typeof source === "string");
 
   if (!quoteSources.some((source) => containsQuote(source, reasonQuote))) {
     return null;
@@ -163,19 +166,15 @@ function readReminder(
   };
 }
 
-function quoteSources(
-  debriefs: ReminderDebrief[],
-  anythingElse: string | null,
-): string[] {
-  return [...debriefs.flatMap(noteFields), anythingElse].filter(
-    (source): source is string => typeof source === "string",
-  );
+function quoteSources(debriefs: ReminderDebrief[]): string[] {
+  return debriefs
+    .flatMap(noteFields)
+    .filter((source): source is string => typeof source === "string");
 }
 
 function hasPassingQuote(
   raw: unknown,
   debriefs: ReminderDebrief[],
-  anythingElse: string | null,
 ): boolean {
   if (typeof raw !== "object" || raw === null) {
     return false;
@@ -190,9 +189,7 @@ function hasPassingQuote(
     return false;
   }
 
-  return quoteSources(debriefs, anythingElse).some((source) =>
-    containsQuote(source, quote),
-  );
+  return quoteSources(debriefs).some((source) => containsQuote(source, quote));
 }
 
 export type ReminderValidationResult = {
@@ -204,7 +201,6 @@ export type ReminderValidationResult = {
 export function validateReminders(
   raw: unknown,
   debriefs: ReminderDebrief[],
-  anythingElse: string | null,
 ): ReminderValidationResult {
   const list =
     Array.isArray(raw)
@@ -218,7 +214,7 @@ export function validateReminders(
   let quotePassed = 0;
 
   for (const item of list) {
-    if (hasPassingQuote(item, debriefs, anythingElse)) {
+    if (hasPassingQuote(item, debriefs)) {
       quotePassed += 1;
     }
   }
@@ -226,7 +222,7 @@ export function validateReminders(
   const reminders: ValidatedReminder[] = [];
 
   for (const item of list) {
-    const reminder = readReminder(item, debriefs, anythingElse);
+    const reminder = readReminder(item, debriefs);
     if (reminder) {
       reminders.push(reminder);
     }

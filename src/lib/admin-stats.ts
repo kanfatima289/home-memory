@@ -1,4 +1,4 @@
-import { count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   calendarDownloads,
@@ -32,6 +32,13 @@ export type AdminStats = {
   wouldAct: { value: string; total: number }[];
   quoteFirstTry: { returned: number; passed: number };
   wrongSessions: number;
+  wrongReminderChoices: { choice: string; total: number }[];
+  wrongRemindersTotal: number;
+  wrongRemindersWithFollowup: number;
+  todoItemsAdded: number;
+  todoItemsWithReminder: number;
+  todoItemsDone: number;
+  todoItemsUnsupported: number;
   followups: { checkpoint: number; outcome: FollowupOutcome; total: number }[];
   latestReminders: {
     category: string;
@@ -77,6 +84,13 @@ export async function getAdminStats(): Promise<AdminStats> {
     wouldActRows,
     quoteRows,
     wrongSessionsRows,
+    wrongReminderChoiceRows,
+    wrongReminderTotalRows,
+    wrongReminderFollowupRows,
+    todoItemsAddedRows,
+    todoItemsWithReminderRows,
+    todoItemsDoneRows,
+    todoItemsUnsupportedRows,
     followupRows,
     latestReminderRows,
     latestProblemRows,
@@ -120,15 +134,22 @@ export async function getAdminStats(): Promise<AdminStats> {
       .select({ total: count() })
       .from(debriefs)
       .where(isNotNull(debriefs.savedAt)),
-    db.select({ total: count() }).from(suggestions),
+    db
+      .select({ total: count() })
+      .from(suggestions)
+      .where(eq(suggestions.source, "plan")),
     db
       .select({ total: sql<number>`count(distinct ${feedback.suggestionId})::int` })
       .from(feedback)
-      .where(eq(feedback.kind, "saved")),
+      .innerJoin(suggestions, eq(feedback.suggestionId, suggestions.id))
+      .where(and(eq(feedback.kind, "saved"), eq(suggestions.source, "plan"))),
     db
       .select({ total: sql<number>`count(distinct ${feedback.suggestionId})::int` })
       .from(feedback)
-      .where(eq(feedback.kind, "not_needed")),
+      .innerJoin(suggestions, eq(feedback.suggestionId, suggestions.id))
+      .where(
+        and(eq(feedback.kind, "not_needed"), eq(suggestions.source, "plan")),
+      ),
     db.select({ total: count() }).from(calendarDownloads),
     db
       .select({
@@ -150,6 +171,48 @@ export async function getAdminStats(): Promise<AdminStats> {
     db
       .select({ total: sql<number>`count(distinct ${problems.sessionId})::int` })
       .from(problems),
+    db
+      .select({ choice: suggestions.reminderChoice, total: count() })
+      .from(suggestions)
+      .where(eq(suggestions.source, "wrong"))
+      .groupBy(suggestions.reminderChoice),
+    db
+      .select({ total: count() })
+      .from(suggestions)
+      .where(eq(suggestions.source, "wrong")),
+    db
+      .select({
+        total: sql<number>`count(distinct ${followups.suggestionId})::int`,
+      })
+      .from(followups)
+      .innerJoin(suggestions, eq(followups.suggestionId, suggestions.id))
+      .where(eq(suggestions.source, "wrong")),
+    db
+      .select({ total: count() })
+      .from(suggestions)
+      .where(eq(suggestions.source, "todo")),
+    db
+      .select({
+        total: sql<number>`count(distinct ${feedback.suggestionId})::int`,
+      })
+      .from(feedback)
+      .innerJoin(suggestions, eq(feedback.suggestionId, suggestions.id))
+      .where(and(eq(feedback.kind, "saved"), eq(suggestions.source, "todo"))),
+    db
+      .select({ total: count() })
+      .from(suggestions)
+      .where(
+        and(eq(suggestions.source, "todo"), eq(suggestions.status, "done")),
+      ),
+    db
+      .select({ total: count() })
+      .from(suggestions)
+      .where(
+        and(
+          eq(suggestions.source, "todo"),
+          eq(suggestions.todoKind, "unsupported"),
+        ),
+      ),
     db
       .select({
         checkpoint: followups.checkpoint,
@@ -210,6 +273,16 @@ export async function getAdminStats(): Promise<AdminStats> {
       passed: quoteRows[0]?.passed ?? 0,
     },
     wrongSessions: wrongSessionsRows[0]?.total ?? 0,
+    wrongReminderChoices: wrongReminderChoiceRows.map((row) => ({
+      choice: row.choice ?? "unknown",
+      total: row.total,
+    })),
+    wrongRemindersTotal: wrongReminderTotalRows[0]?.total ?? 0,
+    wrongRemindersWithFollowup: wrongReminderFollowupRows[0]?.total ?? 0,
+    todoItemsAdded: todoItemsAddedRows[0]?.total ?? 0,
+    todoItemsWithReminder: todoItemsWithReminderRows[0]?.total ?? 0,
+    todoItemsDone: todoItemsDoneRows[0]?.total ?? 0,
+    todoItemsUnsupported: todoItemsUnsupportedRows[0]?.total ?? 0,
     followups: followupRows,
     latestReminders: latestReminderRows,
     latestProblems: latestProblemRows,

@@ -24,6 +24,7 @@ export const suggestionStatusEnum = pgEnum("suggestion_status", [
   "saved",
   "snoozed",
   "not_needed",
+  "done",
 ]);
 
 export const feedbackKindEnum = pgEnum("feedback_kind", [
@@ -105,38 +106,6 @@ export const debriefs = pgTable(
   ],
 );
 
-export const suggestions = pgTable(
-  "suggestions",
-  {
-    id: text("id").primaryKey().$defaultFn(newId),
-    sessionId: text("session_id")
-      .notNull()
-      .references(() => sessions.id, { onDelete: "cascade" }),
-    debriefId: text("debrief_id").references(() => debriefs.id, {
-      onDelete: "set null",
-    }),
-    category: text("category").notNull(),
-    title: text("title").notNull(),
-    dueText: text("due_text").notNull(),
-    dueInDays: integer("due_in_days").notNull(),
-    confidence: confidenceEnum("confidence").notNull(),
-    reasonQuote: text("reason_quote").notNull(),
-    readyBrief: text("ready_brief").notNull(),
-    guidanceNote: text("guidance_note").notNull(),
-    status: suggestionStatusEnum("status").notNull().default("shown"),
-    snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
-    createdAt: createdAtColumn(),
-  },
-  (table) => [
-    check(
-      "suggestions_due_in_days_check",
-      sql`${table.dueInDays} >= 0 and ${table.dueInDays} <= 90`,
-    ),
-    index("suggestions_session_id_idx").on(table.sessionId),
-    index("suggestions_debrief_id_idx").on(table.debriefId),
-  ],
-);
-
 export const problems = pgTable(
   "problems",
   {
@@ -151,6 +120,58 @@ export const problems = pgTable(
     createdAt: createdAtColumn(),
   },
   (table) => [index("problems_session_id_idx").on(table.sessionId)],
+);
+
+export const suggestions = pgTable(
+  "suggestions",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    debriefId: text("debrief_id").references(() => debriefs.id, {
+      onDelete: "set null",
+    }),
+    problemId: text("problem_id").references(() => problems.id, {
+      onDelete: "set null",
+    }),
+    source: text("source").notNull().default("plan"),
+    todoKind: text("todo_kind"),
+    reminderChoice: text("reminder_choice"),
+    category: text("category").notNull(),
+    title: text("title").notNull(),
+    dueText: text("due_text").notNull(),
+    dueInDays: integer("due_in_days").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    confidence: confidenceEnum("confidence").notNull(),
+    reasonQuote: text("reason_quote").notNull(),
+    readyBrief: text("ready_brief").notNull(),
+    guidanceNote: text("guidance_note").notNull(),
+    status: suggestionStatusEnum("status").notNull().default("shown"),
+    snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    check(
+      "suggestions_due_in_days_check",
+      sql`${table.dueInDays} >= 0 and ${table.dueInDays} <= 90`,
+    ),
+    check(
+      "suggestions_source_check",
+      sql`${table.source} in ('plan', 'wrong', 'todo')`,
+    ),
+    check(
+      "suggestions_todo_kind_check",
+      sql`${table.todoKind} is null or ${table.todoKind} in ('service', 'unsupported', 'unsafe')`,
+    ),
+    check(
+      "suggestions_reminder_choice_check",
+      sql`${table.reminderChoice} is null or ${table.reminderChoice} in ('evening', 'tomorrow', 'weekend', 'date')`,
+    ),
+    index("suggestions_session_id_idx").on(table.sessionId),
+    index("suggestions_debrief_id_idx").on(table.debriefId),
+    index("suggestions_problem_id_idx").on(table.problemId),
+  ],
 );
 
 export const feedback = pgTable(
