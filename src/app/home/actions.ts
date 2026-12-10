@@ -2,11 +2,9 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { feedback, suggestions } from "@/db/schema";
 import { isWouldActValue, snoozedUntilDate } from "@/lib/feedback";
-import { firstPreviewHref } from "@/lib/preview";
 import { getSessionId } from "@/lib/session";
 import { generateSuggestionsForSession } from "@/lib/suggestions";
 
@@ -148,14 +146,6 @@ export async function updateSuggestionStatus(
 
   revalidatePath("/home");
   revalidatePath("/reminders");
-
-  if (status === "saved") {
-    const href = await firstPreviewHref(sessionId, suggestionId, "/home");
-
-    if (href) {
-      redirect(href);
-    }
-  }
 
   return { status, error: null };
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import Link from "next/link";
 import { PrivacyNotice } from "@/components/privacy-notice";
 import { CalendarButtons } from "@/components/calendar-buttons";
 import { AiBadge } from "@/components/ai-badge";
@@ -88,12 +87,6 @@ function ReminderSection({
             )}
           />
         </div>
-        <Link
-          href={`/preview?reminder=${saveState.saved.suggestionId}&from=/wrong`}
-          className="mt-4 inline-flex rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100 dark:hover:bg-amber-900"
-        >
-          See how reminders could reach you
-        </Link>
       </div>
     );
   }

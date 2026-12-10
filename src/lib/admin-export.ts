@@ -8,7 +8,6 @@ import {
   followups,
   lowRatingFeedback,
   problems,
-  previewResponses,
   sessions,
   suggestions,
   suggestionRuns,
@@ -141,42 +140,6 @@ export async function buildExport(
             row.createdAt,
             row.reasons.join("; "),
             row.note,
-          ]),
-        ),
-      };
-    }
-
-    case "preview-responses": {
-      const rows = await db
-        .select({
-          sessionId: previewResponses.sessionId,
-          wouldWant: previewResponses.wouldWant,
-          channel: previewResponses.channel,
-          reaction: previewResponses.reaction,
-          note: previewResponses.note,
-          createdAt: previewResponses.createdAt,
-        })
-        .from(previewResponses)
-        .orderBy(asc(previewResponses.createdAt), asc(previewResponses.id));
-
-      return {
-        fileName,
-        csv: toCsv(
-          [
-            "session_label",
-            "would_want",
-            "channel",
-            "reaction",
-            "note",
-            "created_at",
-          ],
-          rows.map((row) => [
-            label(row.sessionId),
-            row.wouldWant,
-            row.channel,
-            row.reaction,
-            row.note,
-            row.createdAt,
           ]),
         ),
       };

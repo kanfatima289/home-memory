@@ -5,11 +5,6 @@ import { getAdminStats, type AdminStats } from "@/lib/admin-stats";
 import { WOULD_ACT_OPTIONS } from "@/lib/feedback";
 import { FOLLOWUP_OUTCOMES, type FollowupOutcome } from "@/lib/followup";
 import { LOW_RATING_REASONS } from "@/lib/low-rating";
-import {
-  CHANNEL_OPTIONS,
-  REACTION_OPTIONS,
-  WOULD_WANT_OPTIONS,
-} from "@/lib/preview";
 import { signOut } from "./actions";
 import { ExportButton } from "./export-button";
 import { AdminLoginForm } from "./login-form";
@@ -129,18 +124,6 @@ function Dashboard({ stats }: { stats: AdminStats }) {
     .filter((row) => row.stars <= 3)
     .reduce((sum, row) => sum + row.total, 0);
   const lowRatingReasonTotal = stats.lowRatingReasons.reduce(
-    (sum, row) => sum + row.total,
-    0,
-  );
-  const previewWouldWantTotal = stats.previewWouldWant.reduce(
-    (sum, row) => sum + row.total,
-    0,
-  );
-  const previewChannelTotal = stats.previewChannel.reduce(
-    (sum, row) => sum + row.total,
-    0,
-  );
-  const previewReactionTotal = stats.previewReaction.reduce(
     (sum, row) => sum + row.total,
     0,
   );
@@ -298,104 +281,6 @@ function Dashboard({ stats }: { stats: AdminStats }) {
             />
           );
         })}
-      </Section>
-
-      <Section
-        title="Reminder preview"
-        description="The mock-up preview shown after a customer's first saved reminder, and what they said about it. The questions are optional, so each split has its own total."
-      >
-        <MetricRow
-          label="Sessions that saw the preview"
-          count={stats.previewSessions}
-          percentText="One per session"
-        />
-        <MetricRow
-          label="Responses answered"
-          count={stats.previewAnswered}
-          percentText={`${percent(stats.previewAnswered, stats.previewSessions)} of sessions`}
-        />
-
-        <h3 className="mt-4 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-          Would you want reminders like this?
-        </h3>
-        {WOULD_WANT_OPTIONS.map((option) => {
-          const count =
-            stats.previewWouldWant.find((row) => row.value === option.value)
-              ?.total ?? 0;
-
-          return (
-            <MetricRow
-              key={option.value}
-              label={option.label}
-              count={count}
-              percentText={`${percent(count, previewWouldWantTotal)} of answers`}
-            />
-          );
-        })}
-
-        <h3 className="mt-4 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-          How would you like to get them?
-        </h3>
-        {CHANNEL_OPTIONS.map((option) => {
-          const count =
-            stats.previewChannel.find((row) => row.value === option.value)
-              ?.total ?? 0;
-
-          return (
-            <MetricRow
-              key={option.value}
-              label={option.label}
-              count={count}
-              percentText={`${percent(count, previewChannelTotal)} of answers`}
-            />
-          );
-        })}
-
-        <h3 className="mt-4 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-          If this notification arrived, what would you do?
-        </h3>
-        {REACTION_OPTIONS.map((option) => {
-          const count =
-            stats.previewReaction.find((row) => row.value === option.value)
-              ?.total ?? 0;
-
-          return (
-            <MetricRow
-              key={option.value}
-              label={option.label}
-              count={count}
-              percentText={`${percent(count, previewReactionTotal)} of answers`}
-            />
-          );
-        })}
-
-        <h3 className="mt-4 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-          Latest 20 notes
-        </h3>
-        {stats.previewNotes.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-            No notes yet.
-          </p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-3">
-            {stats.previewNotes.map((entry, index) => (
-              <li
-                key={`${entry.createdAt.toISOString()}-${index}`}
-                className="rounded-lg border border-zinc-100 p-3 dark:border-zinc-800"
-              >
-                <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                  <span className="font-semibold uppercase">
-                    {entry.sessionLabel}
-                  </span>
-                  <span>{formatDate(entry.createdAt)}</span>
-                </div>
-                <p className="mt-1 text-sm text-zinc-900 dark:text-zinc-100">
-                  {entry.note}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
       </Section>
 
       <Section

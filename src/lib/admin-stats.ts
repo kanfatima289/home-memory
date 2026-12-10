@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   aiRuns,
@@ -8,7 +8,6 @@ import {
   followups,
   lowRatingFeedback,
   problems,
-  previewResponses,
   sessions,
   suggestions,
   suggestionRuns,
@@ -27,12 +26,6 @@ export type AdminStats = {
   lowRatingSessions: number;
   lowRatingFeedbackRows: number;
   lowRatingReasons: { reason: string; total: number }[];
-  previewSessions: number;
-  previewAnswered: number;
-  previewWouldWant: { value: string; total: number }[];
-  previewChannel: { value: string; total: number }[];
-  previewReaction: { value: string; total: number }[];
-  previewNotes: { note: string; sessionLabel: string; createdAt: Date }[];
   returnedLaterSessions: number;
   homeVisitDays: { label: string; days: number }[];
   debriefSessions: number;
@@ -112,12 +105,6 @@ export async function getAdminStats(): Promise<AdminStats> {
     aiCallRows,
     lowRatingFeedbackRows,
     lowRatingReasonRows,
-    previewSessionRows,
-    previewAnsweredRows,
-    previewWouldWantRows,
-    previewChannelRows,
-    previewReactionRows,
-    previewNoteRows,
   ] = await Promise.all([
     db.select({ total: count() }).from(sessions),
     db
@@ -283,47 +270,6 @@ export async function getAdminStats(): Promise<AdminStats> {
       from low_rating_feedback, unnest(reasons) as reason
       group by reason
     `),
-    db
-      .select({
-        total: sql<number>`count(distinct ${previewResponses.sessionId})::int`,
-      })
-      .from(previewResponses),
-    db
-      .select({ total: count() })
-      .from(previewResponses)
-      .where(
-        or(
-          isNotNull(previewResponses.wouldWant),
-          isNotNull(previewResponses.channel),
-          isNotNull(previewResponses.reaction),
-          isNotNull(previewResponses.note),
-        ),
-      ),
-    db
-      .select({ value: previewResponses.wouldWant, total: count() })
-      .from(previewResponses)
-      .where(isNotNull(previewResponses.wouldWant))
-      .groupBy(previewResponses.wouldWant),
-    db
-      .select({ value: previewResponses.channel, total: count() })
-      .from(previewResponses)
-      .where(isNotNull(previewResponses.channel))
-      .groupBy(previewResponses.channel),
-    db
-      .select({ value: previewResponses.reaction, total: count() })
-      .from(previewResponses)
-      .where(isNotNull(previewResponses.reaction))
-      .groupBy(previewResponses.reaction),
-    db
-      .select({
-        note: previewResponses.note,
-        sessionId: previewResponses.sessionId,
-        createdAt: previewResponses.createdAt,
-      })
-      .from(previewResponses)
-      .where(isNotNull(previewResponses.note))
-      .orderBy(desc(previewResponses.createdAt))
-      .limit(100),
   ]);
 
   return {
@@ -341,28 +287,6 @@ export async function getAdminStats(): Promise<AdminStats> {
       reason: String(row.reason),
       total: Number(row.total),
     })),
-    previewSessions: previewSessionRows[0]?.total ?? 0,
-    previewAnswered: previewAnsweredRows[0]?.total ?? 0,
-    previewWouldWant: previewWouldWantRows.map((row) => ({
-      value: row.value ?? "unknown",
-      total: row.total,
-    })),
-    previewChannel: previewChannelRows.map((row) => ({
-      value: row.value ?? "unknown",
-      total: row.total,
-    })),
-    previewReaction: previewReactionRows.map((row) => ({
-      value: row.value ?? "unknown",
-      total: row.total,
-    })),
-    previewNotes: previewNoteRows
-      .filter((row) => row.note !== null && !hasPersonalData(row.note))
-      .slice(0, 20)
-      .map((row) => ({
-        note: row.note ?? "",
-        sessionLabel: labels.get(row.sessionId) ?? "unknown",
-        createdAt: row.createdAt,
-      })),
     returnedLaterSessions: Number(returnedLaterRows.rows[0]?.total ?? 0),
     homeVisitDays: visitDayRows
       .map((row) => ({

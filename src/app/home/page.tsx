@@ -11,7 +11,6 @@ import {
 } from "@/lib/suggestions";
 import { recordHomeVisit } from "@/lib/visits";
 import { getSiteUrl } from "@/lib/site-url";
-import { latestSavedReminderHref } from "@/lib/preview";
 import { PlanNoticeBanner, type PlanNotice } from "./plan-notice-banner";
 import { RefreshPlanButton } from "./refresh-plan-button";
 import { ReminderCard } from "./reminder-card";
@@ -67,9 +66,6 @@ async function HomeContent({
     ? await getCustomerRemindersForSession(session.id)
     : [];
   const todoItems = session ? await getTodoItemsForSession(session.id) : [];
-  const previewHref = session
-    ? await latestSavedReminderHref(session.id, "/home")
-    : null;
 
   const answeredRows = session
     ? await db
@@ -255,17 +251,6 @@ async function HomeContent({
           </>
         ) : null}
       </section>
-
-      {previewHref ? (
-        <section className="w-full max-w-2xl pb-2">
-          <Link
-            href={previewHref}
-            className="text-sm font-medium text-zinc-700 underline hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
-          >
-            See how reminders could reach you
-          </Link>
-        </section>
-      ) : null}
     </>
   );
 }

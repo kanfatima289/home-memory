@@ -2,7 +2,6 @@
 
 import { and, count, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { feedback, problems, sessions, suggestions } from "@/db/schema";
 import {
@@ -16,7 +15,6 @@ import {
   PERSONAL_DATA_MESSAGE,
   hasPersonalData,
 } from "@/lib/personal-data";
-import { firstPreviewHref } from "@/lib/preview";
 import {
   DAILY_PROBLEM_LIMIT,
   MAX_DESCRIPTION_LENGTH,
@@ -282,8 +280,6 @@ export async function saveWrongReminder(
     };
   }
 
-  let saved: NonNullable<WrongReminderState["saved"]> | null = null;
-
   try {
     const [used] = await db
       .select({ total: count() })
@@ -336,23 +332,17 @@ export async function saveWrongReminder(
     revalidatePath("/home");
     revalidatePath("/reminders");
 
-    saved = {
-      suggestionId,
-      category: problem.aiCategory,
-      dueLabel,
-      startIso: when.toISOString(),
+    return {
+      status: "done",
+      error: null,
+      saved: {
+        suggestionId,
+        category: problem.aiCategory,
+        dueLabel,
+        startIso: when.toISOString(),
+      },
     };
   } catch {
     return { status: "error", error: SAVE_ERROR, saved: null };
   }
-
-  if (saved) {
-    const href = await firstPreviewHref(sessionId, saved.suggestionId, "/wrong");
-
-    if (href) {
-      redirect(href);
-    }
-  }
-
-  return { status: "done", error: null, saved };
 }
