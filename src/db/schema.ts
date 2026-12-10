@@ -286,6 +286,7 @@ export const suggestionRuns = pgTable(
     returned: integer("returned").notNull(),
     quotePassed: integer("quote_passed").notNull(),
     valid: integer("valid").notNull(),
+    failureReason: text("failure_reason"),
     createdAt: createdAtColumn(),
   },
   (table) => [

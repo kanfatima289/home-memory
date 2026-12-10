@@ -7,6 +7,8 @@ import { debriefs, sessions } from "@/db/schema";
 import { getSessionId } from "@/lib/session";
 import { DebriefForm } from "./debrief-form";
 
+export const maxDuration = 60;
+
 export const metadata = {
   title: "Job Debrief | Home Memory",
 };
@@ -48,8 +50,7 @@ async function DebriefContent() {
   return <DebriefForm job={job} />;
 }
 
-export default function DebriefPage() {
-  return (
+export default function DebriefPage() {  return (
     <main className="flex flex-1 flex-col items-center bg-zinc-50 px-6 py-16 dark:bg-black">
       <div className="w-full max-w-2xl">
         <Link

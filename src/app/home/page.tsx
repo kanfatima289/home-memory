@@ -17,6 +17,8 @@ import { ReminderCard } from "./reminder-card";
 import { TodoCard } from "./todo-card";
 import { TodoForm } from "./todo-form";
 
+export const maxDuration = 60;
+
 export const metadata = {
   title: "My Home | Home Memory",
 };

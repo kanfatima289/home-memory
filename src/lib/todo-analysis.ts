@@ -4,12 +4,10 @@ import {
   type ServiceCategory,
 } from "./categories";
 import { hasBannedContent } from "./content-guard";
+import { geminiEndpoint } from "./gemini";
 import { UNSAFE_PATTERN } from "./problem-analysis";
 
 export const MAX_TODO_TEXT_LENGTH = 1000;
-
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
@@ -107,7 +105,7 @@ async function callGemini(prompt: string): Promise<unknown> {
   let response: Response;
 
   try {
-    response = await fetch(GEMINI_ENDPOINT, {
+    response = await fetch(geminiEndpoint(), {
       method: "POST",
       headers: {
         "content-type": "application/json",

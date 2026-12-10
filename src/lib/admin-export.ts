@@ -441,6 +441,7 @@ export async function buildExport(
           returned: suggestionRuns.returned,
           quotePassed: suggestionRuns.quotePassed,
           valid: suggestionRuns.valid,
+          failureReason: suggestionRuns.failureReason,
         })
         .from(suggestionRuns)
         .orderBy(asc(suggestionRuns.createdAt), asc(suggestionRuns.id));
@@ -456,6 +457,7 @@ export async function buildExport(
             "returned",
             "quote_passed",
             "valid",
+            "failure_reason",
           ],
           rows.map((row) => [
             row.id,
@@ -465,6 +467,7 @@ export async function buildExport(
             row.returned,
             row.quotePassed,
             row.valid,
+            row.failureReason,
           ]),
         ),
       };
