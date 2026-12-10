@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isTabBarHidden } from "@/lib/tab-bar";
 
 const TABS = [
   {
@@ -36,12 +37,6 @@ const TABS = [
 
 // Only the rating and debrief screens hide the bar. Every other screen, including
 // the thank-you page and follow-ups, keeps it so the customer can always leave.
-const HIDDEN_PATHS = ["/start", "/start/debrief"];
-
-function isHidden(pathname: string): boolean {
-  return HIDDEN_PATHS.includes(pathname);
-}
-
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -49,7 +44,7 @@ function isActive(pathname: string, href: string): boolean {
 export function NavBar() {
   const pathname = usePathname();
 
-  if (isHidden(pathname)) {
+  if (isTabBarHidden(pathname)) {
     return null;
   }
 

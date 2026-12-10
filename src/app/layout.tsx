@@ -34,6 +34,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#18181b",
+  // Let the page resize with the on-screen keyboard instead of hiding fields
+  // behind it where the browser supports this.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -42,8 +45,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      {/* Space at the bottom on phones so the fixed tab bar never covers content. */}
-      <body className="min-h-full flex flex-col pb-16 sm:pb-0">
+      {/* Space at the bottom on phones for the fixed tab bar and footer, and on
+          wider screens for the fixed footer, so neither covers content. */}
+      <body className="min-h-full flex flex-col pb-32 sm:pb-20">
         <NavBar />
         {children}
         <SiteFooter />

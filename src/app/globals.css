@@ -24,3 +24,11 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* On phones, hide the fixed footer while a field is focused so the on-screen
+   keyboard cannot push it over the text box the customer is typing in. */
+@media (max-width: 639px) {
+  body:has(input:focus, textarea:focus, select:focus) .site-footer {
+    display: none;
+  }
+}
