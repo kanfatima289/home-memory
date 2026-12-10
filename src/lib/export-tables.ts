@@ -2,6 +2,7 @@ export const EXPORT_TABLES = [
   { value: "sessions", label: "Sessions" },
   { value: "debriefs", label: "Debriefs" },
   { value: "low-rating-feedback", label: "Low rating feedback" },
+  { value: "preview-responses", label: "Reminder preview" },
   { value: "suggestions", label: "Reminders" },
   { value: "problems", label: "Something's wrong?" },
   { value: "feedback", label: "Feedback" },

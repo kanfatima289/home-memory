@@ -2,6 +2,7 @@
 
 import { and, count, eq, inArray, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { feedback, sessions, suggestions } from "@/db/schema";
 import {
@@ -15,6 +16,7 @@ import {
   PERSONAL_DATA_MESSAGE,
   hasPersonalData,
 } from "@/lib/personal-data";
+import { firstPreviewHref } from "@/lib/preview";
 import {
   CUSTOM_REMINDER_LIMIT_MESSAGE,
   GUIDANCE_NOTE,
@@ -355,6 +357,8 @@ export async function saveTodoReminder(
     };
   }
 
+  let saved: NonNullable<TodoReminderState["saved"]> | null = null;
+
   try {
     const [used] = await db
       .select({ total: count() })
@@ -404,12 +408,18 @@ export async function saveTodoReminder(
     revalidatePath("/home");
     revalidatePath("/reminders");
 
-    return {
-      status: "done",
-      error: null,
-      saved: { suggestionId: todo.id, dueLabel, startIso: when.toISOString() },
-    };
+    saved = { suggestionId: todo.id, dueLabel, startIso: when.toISOString() };
   } catch {
     return { status: "error", error: REMINDER_ERROR, saved: null };
   }
+
+  if (saved) {
+    const href = await firstPreviewHref(sessionId, saved.suggestionId, "/home");
+
+    if (href) {
+      redirect(href);
+    }
+  }
+
+  return { status: "done", error: null, saved };
 }

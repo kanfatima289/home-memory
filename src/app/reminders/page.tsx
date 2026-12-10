@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
+import Link from "next/link";
 import { Suspense } from "react";
 import { db } from "@/db";
 import { feedback, suggestions } from "@/db/schema";
@@ -110,8 +111,22 @@ async function RemindersContent() {
     },
   ].filter((group) => group.reminders.length > 0);
 
+  const mostRecent = [...saved].sort((a, b) => {
+    const aTime = (savedAtById.get(a.id) ?? a.createdAt).getTime();
+    const bTime = (savedAtById.get(b.id) ?? b.createdAt).getTime();
+    return bTime - aTime;
+  })[0];
+
   return (
     <div className="mt-8 flex w-full max-w-2xl flex-col gap-6">
+      <Link
+        href={`/preview?reminder=${encodeURIComponent(
+          mostRecent.id,
+        )}&from=/reminders`}
+        className="self-start text-sm font-medium text-zinc-700 underline hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
+      >
+        See how reminders could reach you
+      </Link>
       {groups.map((group) => (
         <section key={group.title}>
           <h2 className="text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">

@@ -65,6 +65,7 @@ export default function HowItWorksPage() {
               <li>It never books anything.</li>
               <li>It never contacts a company, professional or anyone else.</li>
               <li>It never sees your name or address.</li>
+              <li>It never sends you notifications. The preview only shows how they could look.</li>
               <li>It never guarantees a date.</li>
             </ul>
           </Section>
