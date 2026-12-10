@@ -33,7 +33,8 @@ export const REACTION_OPTIONS = [
 ] as const;
 
 // The preview is shown once per session: right after the first saved reminder.
-// A row with no answers marks it as seen even when the customer skips.
+// The marker is written by the preview page itself (markPreviewSeen), so a page
+// that fails to load does not use up the customer's one preview.
 export async function firstPreviewHref(
   sessionId: string,
   suggestionId: string,
@@ -48,12 +49,9 @@ export async function firstPreviewHref(
     if ((existing?.total ?? 0) > 0) {
       return null;
     }
-
-    await db
-      .insert(previewResponses)
-      .values({ sessionId, suggestionId })
-      .onConflictDoNothing();
-  } catch {
+  } catch (error) {
+    // Log the real reason without any customer text or secrets.
+    console.error("[preview] could not check the preview marker", error);
     return null;
   }
 

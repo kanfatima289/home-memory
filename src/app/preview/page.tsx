@@ -87,13 +87,24 @@ async function PreviewContent({
     return <MissingPreview />;
   }
 
-  const [reminder] = await db
-    .select()
-    .from(suggestions)
-    .where(
-      and(eq(suggestions.id, reminderId), eq(suggestions.sessionId, sessionId)),
-    )
-    .limit(1);
+  let reminder: typeof suggestions.$inferSelect | undefined;
+
+  try {
+    [reminder] = await db
+      .select()
+      .from(suggestions)
+      .where(
+        and(
+          eq(suggestions.id, reminderId),
+          eq(suggestions.sessionId, sessionId),
+        ),
+      )
+      .limit(1);
+  } catch (error) {
+    // Log the real reason without any customer text or secrets.
+    console.error("[preview] failed to load", error);
+    return <MissingPreview />;
+  }
 
   if (!reminder) {
     return <MissingPreview />;

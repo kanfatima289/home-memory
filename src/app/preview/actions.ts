@@ -34,6 +34,42 @@ function readOption(options: readonly Option[], value: FormDataEntryValue | null
   return { ok: true, value } as const;
 }
 
+export async function markPreviewSeen(suggestionId: string): Promise<void> {
+  const sessionId = await getSessionId();
+
+  if (
+    !sessionId ||
+    typeof suggestionId !== "string" ||
+    suggestionId.length === 0
+  ) {
+    return;
+  }
+
+  try {
+    const [reminder] = await db
+      .select({ id: suggestions.id })
+      .from(suggestions)
+      .where(
+        and(
+          eq(suggestions.id, suggestionId),
+          eq(suggestions.sessionId, sessionId),
+        ),
+      )
+      .limit(1);
+
+    if (!reminder) {
+      return;
+    }
+
+    await db
+      .insert(previewResponses)
+      .values({ sessionId, suggestionId: reminder.id })
+      .onConflictDoNothing();
+  } catch (error) {
+    console.error("[preview] could not record that the preview was seen", error);
+  }
+}
+
 export async function savePreviewResponse(
   _previousState: PreviewState,
   formData: FormData,
