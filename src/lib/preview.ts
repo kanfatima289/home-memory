@@ -1,6 +1,6 @@
-import { count, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { previewResponses } from "@/db/schema";
+import { previewResponses, suggestions } from "@/db/schema";
 
 // Pages the preview may return to. Anything else goes to My plan.
 export const PREVIEW_RETURN_PATHS = ["/home", "/wrong", "/reminders"] as const;
@@ -58,4 +58,33 @@ export async function firstPreviewHref(
   return `/preview?reminder=${encodeURIComponent(
     suggestionId,
   )}&from=${encodeURIComponent(from)}`;
+}
+
+// The most recent reminder the customer saved, for the always-available links.
+export async function latestSavedReminderHref(
+  sessionId: string,
+  from: string,
+): Promise<string | null> {
+  try {
+    const [reminder] = await db
+      .select({ id: suggestions.id })
+      .from(suggestions)
+      .where(
+        and(
+          eq(suggestions.sessionId, sessionId),
+          eq(suggestions.status, "saved"),
+        ),
+      )
+      .orderBy(desc(suggestions.createdAt))
+      .limit(1);
+
+    return reminder
+      ? `/preview?reminder=${encodeURIComponent(
+          reminder.id,
+        )}&from=${encodeURIComponent(from)}`
+      : null;
+  } catch (error) {
+    console.error("[preview] could not find the latest saved reminder", error);
+    return null;
+  }
 }

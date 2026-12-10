@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 import { db } from "@/db";
-import { suggestions } from "@/db/schema";
+import { previewResponses, suggestions } from "@/db/schema";
 import { addDays, formatHumanDate } from "@/lib/ics";
 import { previewReturnPath } from "@/lib/preview";
 import { getSessionId } from "@/lib/session";
@@ -108,6 +108,17 @@ async function PreviewContent({
 
   if (!reminder) {
     return <MissingPreview />;
+  }
+
+  // The page itself marks the preview as seen, so a failed redirect or a page
+  // that never loads does not use up the customer's one-time preview.
+  try {
+    await db
+      .insert(previewResponses)
+      .values({ sessionId, suggestionId: reminder.id })
+      .onConflictDoNothing();
+  } catch (error) {
+    console.error("[preview] could not record that the preview was seen", error);
   }
 
   const daysLeft = Math.max(0, reminder.dueInDays);

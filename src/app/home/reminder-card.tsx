@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import {
   WOULD_ACT_OPTIONS,
   formatSnoozedUntil,
@@ -155,6 +156,15 @@ export function ReminderCard({ reminder }: { reminder: ReminderCardData }) {
           {status === "done" ? "Marked as done" : null}
         </p>
       )}
+
+      {status === "saved" ? (
+        <Link
+          href={`/preview?reminder=${reminder.id}&from=/home`}
+          className="mt-3 inline-flex rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100 dark:hover:bg-amber-900"
+        >
+          See how reminders could reach you
+        </Link>
+      ) : null}
 
       {statusState.error ? (
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">

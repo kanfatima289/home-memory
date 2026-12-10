@@ -9,7 +9,7 @@ import {
   REACTION_OPTIONS,
   WOULD_WANT_OPTIONS,
 } from "@/lib/preview";
-import { savePreviewResponse, markPreviewSeen, type PreviewState } from "./actions";
+import { savePreviewResponse, type PreviewState } from "./actions";
 
 const initialState: PreviewState = { error: null, saved: false };
 
@@ -60,12 +60,6 @@ export function PreviewQuestions({
     initialState,
   );
   const router = useRouter();
-
-  // Mark the preview as seen only after it actually renders. If the page fails
-  // to load, the next save offers it again.
-  useEffect(() => {
-    void markPreviewSeen(suggestionId);
-  }, [suggestionId]);
 
   useEffect(() => {
     if (!state.saved) {
