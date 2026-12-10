@@ -6,6 +6,7 @@ import {
   debriefs,
   feedback,
   followups,
+  lowRatingFeedback,
   problems,
   sessions,
   suggestions,
@@ -22,6 +23,8 @@ export type AdminStats = {
   ratedSessions: number;
   goodRatingSessions: number;
   lowRatingSessions: number;
+  lowRatingFeedbackRows: number;
+  lowRatingReasons: { reason: string; total: number }[];
   returnedLaterSessions: number;
   homeVisitDays: { label: string; days: number }[];
   debriefSessions: number;
@@ -99,6 +102,8 @@ export async function getAdminStats(): Promise<AdminStats> {
     latestProblemRows,
     aiHelpfulRows,
     aiCallRows,
+    lowRatingFeedbackRows,
+    lowRatingReasonRows,
   ] = await Promise.all([
     db.select({ total: count() }).from(sessions),
     db
@@ -258,6 +263,12 @@ export async function getAdminStats(): Promise<AdminStats> {
         failed: sql<number>`count(*) filter (where not ${aiRuns.ok})::int`,
       })
       .from(aiRuns),
+    db.select({ total: count() }).from(lowRatingFeedback),
+    db.execute(sql`
+      select reason, count(*)::int as total
+      from low_rating_feedback, unnest(reasons) as reason
+      group by reason
+    `),
   ]);
 
   return {
@@ -270,6 +281,11 @@ export async function getAdminStats(): Promise<AdminStats> {
     ratedSessions: ratedSessionRows[0]?.rated ?? 0,
     goodRatingSessions: ratedSessionRows[0]?.good ?? 0,
     lowRatingSessions: ratedSessionRows[0]?.low ?? 0,
+    lowRatingFeedbackRows: lowRatingFeedbackRows[0]?.total ?? 0,
+    lowRatingReasons: lowRatingReasonRows.rows.map((row) => ({
+      reason: String(row.reason),
+      total: Number(row.total),
+    })),
     returnedLaterSessions: Number(returnedLaterRows.rows[0]?.total ?? 0),
     homeVisitDays: visitDayRows
       .map((row) => ({

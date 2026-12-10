@@ -16,9 +16,9 @@ function EmptyReminders() {
     <div className="mt-8 flex flex-col items-center text-center">
       <p className="text-zinc-700 dark:text-zinc-300">No reminders yet.</p>
       <p className="mt-2 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-        Choose Save as reminder on any plan item, set a reminder from
-        Something&apos;s wrong, or use Remind me to book on your to-do list, to
-        keep it here.
+        Choose Save as reminder on any plan item, use
+        Something&apos;s wrong? to set a reminder, or use Remind me to book on
+        your to-do list, to keep it here.
       </p>
       <Link
         href="/home"
@@ -108,7 +108,7 @@ async function RemindersContent() {
       reminders: saved.filter((reminder) => reminder.source === "plan"),
     },
     {
-      title: "From Something's wrong",
+      title: "From a problem you described",
       reminders: saved.filter((reminder) => reminder.source === "wrong"),
     },
     {
@@ -175,7 +175,7 @@ export default function RemindersPage() {
             href="/wrong"
             className="text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
           >
-            Something&apos;s wrong
+            Something&apos;s wrong?
           </Link>
         </div>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight text-black dark:text-zinc-50">

@@ -296,3 +296,29 @@ export const suggestionRuns = pgTable(
     index("suggestion_runs_session_id_idx").on(table.sessionId),
   ],
 );
+
+// What a customer said could have been better after rating a job 1-3 stars.
+// One row per rated job, so the reasons and note stay attached to that job.
+export const lowRatingFeedback = pgTable(
+  "low_rating_feedback",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    debriefId: text("debrief_id")
+      .notNull()
+      .references(() => debriefs.id, { onDelete: "cascade" }),
+    reasons: text("reasons").array().notNull().default(sql`'{}'::text[]`),
+    note: text("note"),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    check(
+      "low_rating_feedback_reasons_check",
+      sql`${table.reasons} <@ array['quality', 'timing', 'behaviour', 'price', 'other']::text[]`,
+    ),
+    uniqueIndex("low_rating_feedback_debrief_id_idx").on(table.debriefId),
+    index("low_rating_feedback_session_id_idx").on(table.sessionId),
+  ],
+);

@@ -143,7 +143,7 @@ async function HomeContent({
                 href="/wrong"
                 className="text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
               >
-                Something&apos;s wrong at home? →
+                Something&apos;s wrong? Describe it →
               </Link>
             </div>
           </div>

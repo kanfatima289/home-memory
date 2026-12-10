@@ -2,7 +2,6 @@
 
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { feedback, problems, suggestions } from "@/db/schema";
 import {
@@ -24,7 +23,7 @@ export async function answerAiHelpful(
   const sessionId = await getSessionId();
 
   if (!sessionId) {
-    redirect("/start");
+    return { value: null, error: SAVE_ERROR };
   }
 
   const suggestionId = formData.get("suggestionId");

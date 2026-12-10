@@ -96,7 +96,7 @@ export async function saveDebrief(
   const sessionId = await getSessionId();
 
   if (!sessionId) {
-    redirect("/start");
+    redirect("/home");
   }
 
   const [session] = await db
@@ -106,7 +106,7 @@ export async function saveDebrief(
     .limit(1);
 
   if (!session || !session.lastJobWentWell) {
-    redirect("/start");
+    redirect("/home");
   }
 
   const [job] = await db

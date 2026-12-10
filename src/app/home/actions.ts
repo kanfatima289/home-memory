@@ -2,21 +2,16 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { feedback, suggestions } from "@/db/schema";
 import { isWouldActValue, snoozedUntilDate } from "@/lib/feedback";
 import { getSessionId } from "@/lib/session";
 import { generateSuggestionsForSession } from "@/lib/suggestions";
 
-async function requireSession(): Promise<string> {
-  const sessionId = await getSessionId();
-
-  if (!sessionId) {
-    redirect("/start");
-  }
-
-  return sessionId;
+// Returns the current session, or null when there is none. Actions answer with
+// a friendly message instead of sending the customer to the rating screen.
+async function currentSession(): Promise<string | null> {
+  return getSessionId();
 }
 
 export type RefreshState = {
@@ -31,7 +26,14 @@ export async function refreshPlan(
   void _previousState;
   void _formData;
 
-  const sessionId = await requireSession();
+  const sessionId = await currentSession();
+
+  if (!sessionId) {
+    return {
+      error: "We couldn't refresh your plan just now. Please try again.",
+      message: null,
+    };
+  }
 
   let added: boolean;
 
@@ -71,7 +73,11 @@ export async function updateSuggestionStatus(
 ): Promise<SuggestionActionState> {
   void _previousState;
 
-  const sessionId = await requireSession();
+  const sessionId = await currentSession();
+
+  if (!sessionId) {
+    return { status: null, error: "That reminder couldn't be found." };
+  }
 
   const suggestionId = formData.get("suggestionId");
   const status = formData.get("status");
@@ -155,7 +161,11 @@ export async function answerWouldAct(
 ): Promise<WouldActState> {
   void _previousState;
 
-  const sessionId = await requireSession();
+  const sessionId = await currentSession();
+
+  if (!sessionId) {
+    return { answered: false, error: "That reminder couldn't be found." };
+  }
 
   const suggestionId = formData.get("suggestionId");
   const answer = formData.get("answer");

@@ -4,6 +4,7 @@ import { isAdminSession } from "@/lib/admin-auth";
 import { getAdminStats, type AdminStats } from "@/lib/admin-stats";
 import { WOULD_ACT_OPTIONS } from "@/lib/feedback";
 import { FOLLOWUP_OUTCOMES, type FollowupOutcome } from "@/lib/followup";
+import { LOW_RATING_REASONS } from "@/lib/low-rating";
 import { signOut } from "./actions";
 import { ExportButton } from "./export-button";
 import { AdminLoginForm } from "./login-form";
@@ -119,6 +120,13 @@ function Dashboard({ stats }: { stats: AdminStats }) {
   const thumbsUp = stats.aiHelpful.find((row) => row.value === "up")?.total ?? 0;
   const thumbsDown =
     stats.aiHelpful.find((row) => row.value === "down")?.total ?? 0;
+  const lowRatings = stats.ratingStars
+    .filter((row) => row.stars <= 3)
+    .reduce((sum, row) => sum + row.total, 0);
+  const lowRatingReasonTotal = stats.lowRatingReasons.reduce(
+    (sum, row) => sum + row.total,
+    0,
+  );
 
   return (
     <div className="mt-6 flex flex-col gap-6">
@@ -164,7 +172,7 @@ function Dashboard({ stats }: { stats: AdminStats }) {
             percentText={`${percent(stats.returnedLaterSessions, stats.totalSessions)} of all sessions`}
           />
           <MetricRow
-            label="Used Something's wrong"
+            label="Used Something's wrong?"
             count={stats.wrongSessions}
             percentText={`${percent(stats.wrongSessions, stats.totalSessions)} of all sessions`}
           />
@@ -172,7 +180,7 @@ function Dashboard({ stats }: { stats: AdminStats }) {
 
         <Section
           title="Reminders"
-          description="At most three suggested reminders per plan. Reminders the customer set themselves are counted in the Something's wrong card."
+          description="At most three suggested reminders per plan. Reminders the customer set themselves are counted in the Something's wrong? card."
         >
           <MetricRow
             label="Shown"
@@ -246,6 +254,36 @@ function Dashboard({ stats }: { stats: AdminStats }) {
       </Section>
 
       <Section
+        title="Low ratings (1 to 3 stars)"
+        description="Jobs rated 1 to 3 stars, and the reasons customers chose for what could have been better. A customer may choose more than one reason."
+      >
+        <MetricRow
+          label="Low ratings"
+          count={lowRatings}
+          percentText={`${percent(lowRatings, stats.ratingSubmissions)} of ratings`}
+        />
+        <MetricRow
+          label="Customers who told us more"
+          count={stats.lowRatingFeedbackRows}
+          percentText={`${percent(stats.lowRatingFeedbackRows, lowRatings)} of low ratings`}
+        />
+        {LOW_RATING_REASONS.map((reason) => {
+          const count =
+            stats.lowRatingReasons.find((row) => row.reason === reason.value)
+              ?.total ?? 0;
+
+          return (
+            <MetricRow
+              key={reason.value}
+              label={reason.label}
+              count={count}
+              percentText={`${percent(count, lowRatingReasonTotal)} of reasons chosen`}
+            />
+          );
+        })}
+      </Section>
+
+      <Section
         title="My Home visits"
         description="Days each session opened My Home, by anonymous label. Days are UTC calendar days, and each session/day counts once."
       >
@@ -287,12 +325,12 @@ function Dashboard({ stats }: { stats: AdminStats }) {
       </Section>
 
       <Section
-        title="Something's wrong reminders"
-        description="Reminders the customer set from Something's wrong, split by the time option they chose. A follow-up answer means they later answered the one-tap follow-up."
+        title="Something's wrong? reminders"
+        description="Reminders the customer set from Something's wrong?, split by the time option they chose. A follow-up answer means they later answered the one-tap follow-up."
       >
         {stats.wrongRemindersTotal === 0 ? (
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            No Something&apos;s wrong reminders yet.
+            No Something&apos;s wrong? reminders yet.
           </p>
         ) : (
           <div>
@@ -494,7 +532,7 @@ function Dashboard({ stats }: { stats: AdminStats }) {
       </Section>
 
       <Section
-        title="Latest 20 Something's wrong entries"
+        title="Latest 20 Something's wrong? entries"
         description="Newest first."
       >
         {stats.latestProblems.length === 0 ? (

@@ -6,6 +6,7 @@ import {
   debriefs,
   feedback,
   followups,
+  lowRatingFeedback,
   problems,
   sessions,
   suggestions,
@@ -103,6 +104,42 @@ export async function buildExport(
             row.noticed,
             row.anythingElse,
             row.savedAt,
+          ]),
+        ),
+      };
+    }
+
+    case "low-rating-feedback": {
+      const rows = await db
+        .select({
+          id: lowRatingFeedback.id,
+          sessionId: lowRatingFeedback.sessionId,
+          debriefId: lowRatingFeedback.debriefId,
+          createdAt: lowRatingFeedback.createdAt,
+          reasons: lowRatingFeedback.reasons,
+          note: lowRatingFeedback.note,
+        })
+        .from(lowRatingFeedback)
+        .orderBy(asc(lowRatingFeedback.createdAt), asc(lowRatingFeedback.id));
+
+      return {
+        fileName,
+        csv: toCsv(
+          [
+            "id",
+            "session_label",
+            "debrief_id",
+            "created_at",
+            "reasons",
+            "note",
+          ],
+          rows.map((row) => [
+            row.id,
+            label(row.sessionId),
+            row.debriefId,
+            row.createdAt,
+            row.reasons.join("; "),
+            row.note,
           ]),
         ),
       };

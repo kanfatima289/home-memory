@@ -2,7 +2,6 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { calendarDownloads, suggestions } from "@/db/schema";
 import { getSessionId } from "@/lib/session";
@@ -56,7 +55,7 @@ export async function removeSavedReminder(
   const sessionId = await getSessionId();
 
   if (!sessionId) {
-    redirect("/start");
+    return { error: "We couldn't remove that just now. Please try again." };
   }
 
   const suggestionId = formData.get("suggestionId");

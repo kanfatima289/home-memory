@@ -25,7 +25,7 @@ function Landing() {
         href="/wrong"
         className="mt-4 text-sm font-medium text-zinc-700 hover:underline dark:text-zinc-300"
       >
-        Something&apos;s wrong at home? →
+        Something&apos;s wrong? Describe it →
       </Link>
       <p className="mt-10 max-w-xs text-center text-xs text-zinc-500 dark:text-zinc-400">
         On your phone, open the browser menu and choose &ldquo;Add to Home
@@ -37,9 +37,8 @@ function Landing() {
 
 // Where a customer opening the site root lands:
 // - a saved debrief sends them to My plan;
-// - a session without a saved debrief (rated 1-3 stars, or left halfway) goes
-//   to the rating screen;
-// - a browser with no session yet sees the landing page first.
+// - everyone else, including a session without a saved debrief, sees the
+//   landing page. The rating screen opens only when they tap Start.
 async function HomeGate() {
   const sessionId = await getSessionId();
 
@@ -58,7 +57,7 @@ async function HomeGate() {
     redirect("/home");
   }
 
-  redirect("/start");
+  return <Landing />;
 }
 
 export default function Home() {

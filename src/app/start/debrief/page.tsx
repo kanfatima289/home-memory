@@ -15,7 +15,7 @@ async function DebriefContent() {
   const sessionId = await getSessionId();
 
   if (!sessionId) {
-    redirect("/start");
+    redirect("/home");
   }
 
   const [session] = await db
@@ -25,7 +25,7 @@ async function DebriefContent() {
     .limit(1);
 
   if (!session || !session.lastJobWentWell) {
-    redirect("/start");
+    redirect("/home");
   }
 
   const [job] = await db

@@ -20,7 +20,7 @@ const TABS = [
   },
   {
     href: "/wrong",
-    label: "Something's wrong",
+    label: "Something's wrong?",
     icon: (
       <path d="M12 3 2 21h20L12 3zM12 10v5M12 18h.01" />
     ),

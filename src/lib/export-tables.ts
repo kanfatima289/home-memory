@@ -1,8 +1,9 @@
 export const EXPORT_TABLES = [
   { value: "sessions", label: "Sessions" },
   { value: "debriefs", label: "Debriefs" },
+  { value: "low-rating-feedback", label: "Low rating feedback" },
   { value: "suggestions", label: "Reminders" },
-  { value: "problems", label: "Something's wrong" },
+  { value: "problems", label: "Something's wrong?" },
   { value: "feedback", label: "Feedback" },
   { value: "followups", label: "Follow-ups" },
   { value: "calendar-downloads", label: "Calendar downloads" },
